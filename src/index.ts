@@ -265,7 +265,10 @@ export default {
       return handleCompare(domains, env);
     }
 
-    // ── Monitor endpoint: POST /api/monitor ──────────────────────────────────
+    // ── Monitor endpoint: GET/POST /api/monitor ───────────────────────────────
+    if (pathname === '/api/monitor' && req.method === 'GET') {
+      return handleMonitorInfo(env);
+    }
     if (pathname === '/api/monitor' && req.method === 'POST') {
       return handleMonitor(req, env);
     }
@@ -496,11 +499,57 @@ async function handleCompare(domains: string[], env: Env): Promise<Response> {
 }
 
 // ── /api/monitor ─────────────────────────────────────────────────────────────
+type AlertMode = 'public' | 'fixed';
+type EmailProvider = 'cloudflare' | 'resend';
+
+function alertMode(env: Env): AlertMode {
+  return env.ALERT_MODE === 'fixed' ? 'fixed' : 'public';
+}
+
+function alertEmails(env: Env): string[] {
+  const emails = (env.ALERT_EMAILS ?? '')
+    .split(',')
+    .map(e => e.trim().toLowerCase())
+    .filter(e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e));
+  return [...new Set(emails)];
+}
+
+function alertFrom(env: Env): string {
+  return (env.ALERT_FROM ?? '').trim();
+}
+
+function emailProvider(env: Env): EmailProvider | null {
+  if (env.EMAIL_PROVIDER === 'cloudflare') return env.EMAIL && alertFrom(env) ? 'cloudflare' : null;
+  if (env.EMAIL_PROVIDER === 'resend') return env.RESEND_API_KEY ? 'resend' : null;
+  if (env.EMAIL && alertFrom(env)) return 'cloudflare';
+  if (env.RESEND_API_KEY) return 'resend';
+  return null;
+}
+
+function handleMonitorInfo(env: Env): Response {
+  return new Response(JSON.stringify({
+    mode: alertMode(env),
+    enabled: emailProvider(env) !== null,
+  }), { headers: { 'Content-Type': 'application/json', ...CORS_HEADERS } });
+}
+
 async function handleMonitor(req: Request, env: Env): Promise<Response> {
   try {
     const { domain, email } = await req.json() as { domain?: string; email?: string };
-    if (!domain || domain.length < 3 || !domain.includes('.') || !email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      return jsonError('Invalid domain or email', 400);
+    if (!domain || domain.length < 3 || !domain.includes('.')) {
+      return jsonError('Invalid domain', 400);
+    }
+
+    const mode = alertMode(env);
+    let recipients: string[];
+    if (mode === 'fixed') {
+      recipients = alertEmails(env);
+      if (!recipients.length) return jsonError('No ALERT_EMAILS configured', 500);
+    } else {
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        return jsonError('Invalid email', 400);
+      }
+      recipients = [email.toLowerCase()];
     }
 
     // Ensure table exists (idempotent)
@@ -515,11 +564,13 @@ async function handleMonitor(req: Request, env: Env): Promise<Response> {
       )
     `).run();
 
-    await env.DB.prepare(
-      `INSERT OR IGNORE INTO monitor_subs (domain, email) VALUES (?, ?)`
-    ).bind(domain.toLowerCase(), email.toLowerCase()).run();
+    for (const recipient of recipients) {
+      await env.DB.prepare(
+        `INSERT OR IGNORE INTO monitor_subs (domain, email) VALUES (?, ?)`
+      ).bind(domain.toLowerCase(), recipient).run();
+    }
 
-    return new Response(JSON.stringify({ ok: true }), {
+    return new Response(JSON.stringify({ ok: true, mode }), {
       headers: { 'Content-Type': 'application/json', ...CORS_HEADERS },
     });
   } catch {
@@ -530,6 +581,11 @@ async function handleMonitor(req: Request, env: Env): Promise<Response> {
 // ── Monitoring cron job ───────────────────────────────────────────────────────
 async function runMonitoringAlerts(env: Env): Promise<void> {
   try {
+    const provider = emailProvider(env);
+    const mode = alertMode(env);
+    const fixedRecipients = new Set(alertEmails(env));
+    if (mode === 'fixed' && fixedRecipients.size === 0) return;
+
     const rows = await env.DB.prepare(
       `SELECT domain, email, last_overall FROM monitor_subs ORDER BY domain`
     ).all();
@@ -542,6 +598,8 @@ async function runMonitoringAlerts(env: Env): Promise<void> {
 
     for (const row of rows.results as { domain: string; email: string; last_overall: number }[]) {
       try {
+        if (mode === 'fixed' && !fixedRecipients.has(row.email.toLowerCase())) continue;
+
         let sHtml = ''; let sHdrs: Headers = new Headers(); const st0 = Date.now();
         try { const pr = await fetchWithTimeout(`https://${row.domain}`, { timeoutMs: 10000 }); sHtml = await pr.text(); sHdrs = pr.headers; } catch {}
         const sMs = Date.now() - st0;
@@ -558,8 +616,8 @@ async function runMonitoringAlerts(env: Env): Promise<void> {
         const newScore = rawSeo;
         const delta = newScore - row.last_overall;
 
-        if (Math.abs(delta) >= 5 && (env as any).RESEND_API_KEY) {
-          await sendAlertEmail(env, row.email, row.domain, row.last_overall, newScore, delta);
+        if (Math.abs(delta) >= 5 && provider) {
+          await sendAlertEmail(env, provider, row.email, row.domain, row.last_overall, newScore, delta);
         }
 
         await env.DB.prepare(
@@ -570,20 +628,19 @@ async function runMonitoringAlerts(env: Env): Promise<void> {
   } catch { /* skip if table doesn't exist yet */ }
 }
 
-async function sendAlertEmail(env: Env, to: string, domain: string, oldScore: number, newScore: number, delta: number): Promise<void> {
+async function sendAlertEmail(
+  env: Env,
+  provider: EmailProvider,
+  to: string,
+  domain: string,
+  oldScore: number,
+  newScore: number,
+  delta: number,
+): Promise<void> {
   const direction = delta > 0 ? '📈 improved' : '📉 dropped';
   const auditUrl  = `https://geoscoreapp.pages.dev/?d=${domain}`;
-  await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: {
-      'Authorization': `Bearer ${(env as any).RESEND_API_KEY}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      from: 'GeoScore <alerts@geoscoreapp.pages.dev>',
-      to: [to],
-      subject: `${domain} SEO score ${direction} by ${Math.abs(delta)} points`,
-      html: `
+  const subject = `${domain} SEO score ${direction} by ${Math.abs(delta)} points`;
+  const html = `
         <div style="font-family:Inter,Arial,sans-serif;max-width:520px;margin:auto;padding:32px;background:#fff;border-radius:16px;border:1px solid #e2e8f0">
           <h2 style="margin:0 0 8px;font-size:20px;color:#1e293b">SEO Score Alert</h2>
           <p style="margin:0 0 20px;color:#64748b;font-size:14px">Weekly update for <strong>${domain}</strong></p>
@@ -593,7 +650,43 @@ async function sendAlertEmail(env: Env, to: string, domain: string, oldScore: nu
           </div>
           <a href="${auditUrl}" style="display:block;text-align:center;background:#2563eb;color:#fff;padding:12px 24px;border-radius:10px;text-decoration:none;font-weight:600;font-size:14px">View Full Audit →</a>
           <p style="margin-top:16px;font-size:11px;color:#94a3b8;text-align:center">You subscribed to weekly alerts for ${domain}. <a href="${auditUrl}" style="color:#94a3b8">Unsubscribe</a></p>
-        </div>`,
+        </div>`;
+  const text = [
+    'SEO Score Alert',
+    '',
+    `Weekly update for ${domain}`,
+    `Score: ${newScore}`,
+    `${direction} from ${oldScore} (${delta > 0 ? '+' : ''}${delta} points)`,
+    '',
+    `View full audit: ${auditUrl}`,
+  ].join('\n');
+
+  if (provider === 'cloudflare') {
+    const from = alertFrom(env);
+    if (!from || !env.EMAIL) return;
+    await env.EMAIL.send({
+      to,
+      from: { email: from, name: 'GeoScore' },
+      subject,
+      html,
+      text,
+    });
+    return;
+  }
+
+  const from = alertFrom(env) || 'alerts@geoscoreapp.pages.dev';
+  await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${env.RESEND_API_KEY}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      from: `GeoScore <${from}>`,
+      to: [to],
+      subject,
+      html,
+      text,
     }),
   }).catch(() => {});
 }

@@ -2608,15 +2608,40 @@ function wireActionButtons(data) {
   // Re-audit diff — load history and show score deltas in the header
   loadAndShowDiff(data.domain, data.seo_score, data.geo_score);
 
+  let monitorMode = 'public';
+  let monitorEnabled = true;
+
   // Monitor toggle
   const monitorBtn = document.getElementById('monitor-btn');
   const monitorBanner = document.getElementById('monitor-banner');
   if (monitorBtn && monitorBanner && !monitorBtn.dataset.wired) {
     monitorBtn.dataset.wired = '1';
-    monitorBtn.addEventListener('click', () => {
+    monitorBtn.addEventListener('click', async () => {
       const open = monitorBanner.style.maxHeight !== '0px' && monitorBanner.style.maxHeight !== '';
       monitorBanner.style.maxHeight  = open ? '0' : '200px';
       monitorBanner.style.opacity    = open ? '0' : '1';
+      if (open) return;
+      try {
+        const res = await fetch(`${API}/api/monitor`);
+        const info = await res.json();
+        monitorMode = info.mode === 'fixed' ? 'fixed' : 'public';
+        monitorEnabled = info.enabled !== false;
+      } catch { /* keep defaults */ }
+      const input = document.getElementById('monitor-email');
+      const title = document.getElementById('monitor-title');
+      const submit = document.getElementById('monitor-submit');
+      if (input) input.style.display = (monitorMode === 'fixed' || !monitorEnabled) ? 'none' : '';
+      if (title) {
+        title.textContent = !monitorEnabled
+          ? 'Email alerts are not configured for this deployment.'
+          : monitorMode === 'fixed'
+            ? 'Get weekly score alerts for this domain. Alerts go to the configured recipients.'
+            : "Get weekly score alerts — we'll email you if anything changes.";
+      }
+      if (submit) {
+        submit.disabled = !monitorEnabled;
+        submit.textContent = monitorEnabled ? 'Subscribe' : 'Alerts disabled';
+      }
     });
   }
   const monitorSubmit = document.getElementById('monitor-submit');
@@ -2625,7 +2650,8 @@ function wireActionButtons(data) {
     monitorSubmit.addEventListener('click', async () => {
       const email = document.getElementById('monitor-email')?.value?.trim();
       const msg   = document.getElementById('monitor-msg');
-      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      if (!monitorEnabled) return;
+      if (monitorMode === 'public' && (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
         if (msg) { msg.textContent = 'Enter a valid email address.'; msg.classList.remove('hidden'); }
         return;
       }
@@ -2635,11 +2661,15 @@ function wireActionButtons(data) {
         const res = await fetch(`${API}/api/monitor`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ domain: data.domain, email }),
+          body: JSON.stringify(monitorMode === 'fixed' ? { domain: data.domain } : { domain: data.domain, email }),
         });
         const json = await res.json().catch(() => ({}));
         if (msg) {
-          msg.textContent = res.ok ? '✓ Subscribed! You\'ll get weekly alerts if your scores change.' : (json.error || 'Failed to subscribe. Try again.');
+          msg.textContent = res.ok
+            ? (monitorMode === 'fixed'
+                ? '✓ Subscribed. Alerts will go to the configured recipients.'
+                : '✓ Subscribed! Weekly alerts are on.')
+            : (json.error || 'Failed to subscribe. Try again.');
           msg.classList.remove('hidden');
           msg.className = `text-xs mt-1.5 ${res.ok ? 'text-green-700' : 'text-orange-600'}`;
         }
