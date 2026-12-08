@@ -46,6 +46,17 @@ binding = "AI"
 [triggers]
 crons = ["0 2 * * *", "0 8 * * 1"]
 
+# ── Email alerts (optional) ───────────────────────────────────────────────────
+# Cloudflare Email Sending binding. The sender domain must be onboarded first.
+# Paid plan: any recipient. Free plan: verified destination addresses only.
+# [[send_email]]
+# name = "EMAIL"
+#
+# Free plan with multiple fixed mailboxes:
+# [[send_email]]
+# name = "EMAIL"
+# allowed_destination_addresses = ["you@example.com", "friend@example.com"]
+
 # ── Environment variables ─────────────────────────────────────────────────────
 [vars]
 # Nominatim (OpenStreetMap geocoding) requires a user-agent string.
@@ -58,6 +69,12 @@ SEARXNG_URL = ""
 # Daily browser (Puppeteer) budget in seconds. 540 = 9 minutes.
 DAILY_BROWSER_BUDGET_SECONDS = "540"
 
+# Email alerts. ALERT_FROM is required for Cloudflare Email Sending.
+# ALERT_FROM = "alerts@yourdomain.com"
+# ALERT_MODE = "public"      # public | fixed
+# ALERT_EMAILS = ""           # comma-separated, used when ALERT_MODE = "fixed"
+# EMAIL_PROVIDER = "auto"     # auto | cloudflare | resend
+
 # ── Secrets (set via `wrangler secret put`, NOT in this file) ─────────────────
-# RESEND_API_KEY — for weekly monitoring alert emails (optional feature)
+# RESEND_API_KEY — optional Resend fallback for alert emails
 #   wrangler secret put RESEND_API_KEY

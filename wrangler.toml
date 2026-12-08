@@ -23,6 +23,10 @@ index_name = "audit-vectors"
 [ai]
 binding = "AI"
 
+# Email alerts: Cloudflare Email Sending on the onboarded alanpally.com domain
+[[send_email]]
+name = "EMAIL"
+
 [triggers]
 crons = ["0 2 * * *", "0 8 * * 1"]
 
@@ -30,3 +34,5 @@ crons = ["0 2 * * *", "0 8 * * 1"]
 NOMINATIM_USER_AGENT = "GeoAuditTool/1.0 (contact@example.com)"
 SEARXNG_URL = ""
 DAILY_BROWSER_BUDGET_SECONDS = "540"
+ALERT_FROM = "alerts@alanpally.com"
+ALERT_MODE = "public"
