@@ -201,14 +201,46 @@ This starts a local Wrangler dev server at `http://127.0.0.1:8787`. The frontend
 
 ### Email alerts (weekly score monitoring)
 
-The tool has a built-in monitoring system that re-audits subscribed domains weekly and emails if the score changes ≥5 points. It uses [Resend](https://resend.com) (free tier: 3,000 emails/month).
+The tool re-audits subscribed domains weekly and emails when the score changes by 5 points or more. Two providers are supported, selected at deployment time.
 
-1. Sign up at [resend.com](https://resend.com) and get an API key
-2. Add it as a secret (never put it in `wrangler.toml`):
+Cloudflare Email Sending (recommended)
+
+No API key. The sender must use a domain onboarded to Email Sending (`npx wrangler email sending enable example.com`).
+
+Add a binding to `wrangler.toml`:
+
+```toml
+[[send_email]]
+name = "EMAIL"
+```
+
+Set `ALERT_FROM` to an address on that domain, for example `alerts@example.com`. Use the address only; the code adds the `GeoScore` display name.
+
+Recipient rules:
+
+- Workers Paid with a sending domain: any recipient. Use `ALERTS_MODE = "public"` for open subscriptions.
+- Workers Free with a sending domain: only verified destination addresses. Use `ALERTS_MODE = "fixed"` and list those addresses in `ALERT_EMAILS`. Restrict the binding too:
+
+```toml
+[[send_email]]
+name = "EMAIL"
+allowed_destination_addresses = ["you@example.com", "friend@example.com"]
+```
+
+Resend
+
+Resend still works on any plan. `ALERT_FROM` must be a sender verified in Resend.
 
 ```bash
 npx wrangler secret put RESEND_API_KEY
 ```
+
+Set `EMAIL_PROVIDER = "resend"` when both a `send_email` binding and `RESEND_API_KEY` are present. If only one is configured, it is selected automatically.
+
+`ALERTS_MODE` controls who receives alerts:
+
+- `public`: the `/api/monitor` form accepts any email (Paid Cloudflare or Resend).
+- `fixed`: the form subscribes every address in `ALERT_EMAILS` for the requested domain (Cloudflare Free, or a private deployment).
 
 ### SearXNG (fallback search)
 
@@ -229,6 +261,10 @@ Leave it empty to skip (keyword module uses Workers AI fallback instead).
 | `NOMINATIM_USER_AGENT` | Yes | Your app name + contact email for OpenStreetMap geocoding API |
 | `SEARXNG_URL` | No | URL of a SearXNG search instance |
 | `DAILY_BROWSER_BUDGET_SECONDS` | No | Max seconds/day for browser-based checks (default: 540) |
+| `EMAIL_PROVIDER` | No | `auto` (default), `cloudflare`, or `resend` |
+| `ALERTS_MODE` | No | `public` or `fixed` (fixed uses `ALERT_EMAILS`) |
+| `ALERT_EMAILS` | No | Comma-separated recipients for `fixed` mode |
+| `ALERT_FROM` | No | Sender address; required for Cloudflare Email Sending, defaults to the Resend sender |
 | `RESEND_API_KEY` | No | Resend API key for weekly monitoring alert emails |
 
 ---
