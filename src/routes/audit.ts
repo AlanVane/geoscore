@@ -265,11 +265,10 @@ export function handleAudit(domain: string, env: Env): Response {
     if (!verticalOverride && sharedHtml && !sharedHtmlIsBotChallenge) {
       try {
         const fingerprint = buildPageFingerprint(sharedHtml, cleanDomain);
-        const emb = await env.AI.run('@cf/baai/bge-small-en-v1.5', {
-          text: fingerprint,
-        } as Parameters<typeof env.AI.run>[1]) as { data: number[][] };
-        if (emb?.data?.[0]) {
-          const nearest = await (env.VECTORS as any).query(emb.data[0], { topK: 1, returnMetadata: 'all' });
+        const emb = await env.AI.run('@cf/baai/bge-small-en-v1.5', { text: fingerprint });
+        const vector = 'data' in emb ? emb.data?.[0] : undefined;
+        if (vector) {
+          const nearest = await (env.VECTORS as any).query(vector, { topK: 1, returnMetadata: 'all' });
           const top = nearest?.matches?.[0];
           if (top && top.score > 0.93 && top.metadata?.vertical) {
             verticalOverride = top.metadata.vertical as string;

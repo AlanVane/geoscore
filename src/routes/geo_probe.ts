@@ -51,6 +51,7 @@ export async function handleGeoProbe(req: Request, env: Env): Promise<Response> 
 
   const signals: string[] = [];
   let has_knowledge_panel = false;
+  let wikipedia_fallback  = false;
   let knowledge_summary:  string | null = null;
   let knowledge_source:   string | null = null;
   let infobox_fields = 0;
@@ -124,11 +125,10 @@ export async function handleGeoProbe(req: Request, env: Env): Promise<Response> 
         });
         if (match !== -1) {
           has_knowledge_panel = true;
+          wikipedia_fallback  = true;
           knowledge_source    = 'Wikipedia';
           knowledge_summary   = descs[match] || null;
           signals.push(`Wikipedia article found for this brand ("${titles[match]}")`);
-          // Partial score — Wikipedia article exists but no rich DDG panel yet
-          visibility_score   += 30;
         }
       }
     } catch { /* Wikipedia API unavailable */ }
@@ -136,7 +136,9 @@ export async function handleGeoProbe(req: Request, env: Env): Promise<Response> 
 
   // ── Score ─────────────────────────────────────────────────────────────────
   let visibility_score = 0;
-  if (has_knowledge_panel)       visibility_score += 50;
+  // Wikipedia-only match is partial credit: no rich DuckDuckGo panel/infobox.
+  if (wikipedia_fallback)        visibility_score += 30;
+  else if (has_knowledge_panel)  visibility_score += 50;
   if (entity_type === 'Article') visibility_score += 20;
   if (infobox_fields >= 3)       visibility_score += 15;
   else if (infobox_fields >= 1)  visibility_score += 8;
