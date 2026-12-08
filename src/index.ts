@@ -14,6 +14,7 @@ import { handleSchemaGen } from './routes/schema_gen';
 import { handleGeoProbe } from './routes/geo_probe';
 import { handleHistory } from './routes/history';
 import { handleFeedback, handleLearningAdmin } from './routes/feedback';
+import { normaliseLang, localizeModuleResult, pick, type Lang } from './lib/i18n';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -25,6 +26,7 @@ export default {
   async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(req.url);
     const { pathname } = url;
+    const lang = normaliseLang(url.searchParams.get('lang'));
 
     if (req.method === 'OPTIONS') {
       return new Response(null, { headers: CORS_HEADERS });
@@ -87,7 +89,7 @@ export default {
       const raw = decodeURIComponent(pathname.replace('/api/audit/', '').replace('/cache', ''));
       const domain = normaliseDomain(raw);
       if (!domain || domain.length < 3 || !domain.includes('.')) return jsonError('Invalid domain', 400);
-      await env.AUDIT_KV.delete(cacheKey(domain));
+      await env.AUDIT_KV.delete(cacheKey(domain, lang));
       return new Response(JSON.stringify({ ok: true }), {
         headers: { 'Content-Type': 'application/json', ...CORS_HEADERS },
       });
@@ -101,38 +103,38 @@ export default {
       }
       // ?fresh=1 — atomically bust cache then re-audit (no separate DELETE call needed)
       if (url.searchParams.get('fresh') === '1') {
-        await env.AUDIT_KV.delete(cacheKey(domain));
+        await env.AUDIT_KV.delete(cacheKey(domain, lang));
       }
       // Cache hits are free — don't consume rate limit quota
-      const cached = await getCachedAudit(env, domain);
+      const cached = await getCachedAudit(env, domain, lang);
       if (!cached) {
         const { limited, retryAfter } = await auditRateLimit(env, ip);
         if (limited) return rateLimitedResponse(retryAfter);
       }
-      return handleAudit(domain, env);
+      return handleAudit(domain, env, lang);
     }
 
     if (pathname.startsWith('/api/chat/') && req.method === 'POST') {
       const auditId = pathname.replace('/api/chat/', '').trim();
       if (!auditId || auditId.length < 10) return jsonError('Invalid audit ID', 400);
-      return handleChat(req, auditId, env, ctx);
+      return handleChat(req, auditId, env, ctx, lang);
     }
 
     if (pathname === '/api/fix' && req.method === 'POST') {
-      return handleFix(req, env);
+      return handleFix(req, env, lang);
     }
 
     if (pathname === '/api/llms-gen' && req.method === 'POST') {
-      return handleLlmsGen(req, env);
+      return handleLlmsGen(req, env, lang);
     }
     if (pathname === '/api/serp-gen' && req.method === 'POST') {
-      return handleSerpGen(req, env);
+      return handleSerpGen(req, env, lang);
     }
     if (pathname === '/api/schema-gen' && req.method === 'POST') {
-      return handleSchemaGen(req, env);
+      return handleSchemaGen(req, env, lang);
     }
     if (pathname === '/api/geo-probe' && req.method === 'POST') {
-      return handleGeoProbe(req, env);
+      return handleGeoProbe(req, env, lang);
     }
 
     // Proxy llms.txt fetches — direct browser fetch is blocked by CORS on most sites
@@ -167,7 +169,8 @@ export default {
       if (!env.PAGESPEED_API_KEY) return jsonError('Lighthouse not configured', 503);
       try {
         const result = await runLighthouse(domain, env.PAGESPEED_API_KEY);
-        return new Response(JSON.stringify({ ok: true, data: result }), {
+        const localized = localizeModuleResult('lighthouse', { status: 'ok', data: result }, lang).data;
+        return new Response(JSON.stringify({ ok: true, data: localized }), {
           headers: { 'Content-Type': 'application/json', ...CORS_HEADERS, 'Cache-Control': 'public, max-age=300' },
         });
       } catch (err: unknown) {
@@ -230,9 +233,22 @@ export default {
         if (!biz) return new Response(JSON.stringify({ error: 'No audit found for this domain' }), {
           status: 404, headers: { 'Content-Type': 'application/json', ...CORS_HEADERS },
         });
-        const row = await env.DB.prepare(
-          `SELECT full_json FROM audits WHERE business_id = ? AND status = 'complete' ORDER BY created_at DESC LIMIT 1`
-        ).bind(biz.id).first<{ full_json: string }>();
+        let row: { full_json: string } | null = null;
+        try {
+          row = await env.DB.prepare(
+            `SELECT full_json FROM audits
+             WHERE business_id = ? AND status = 'complete'
+               AND COALESCE(json_extract(full_json, '$.lang'), 'en') = ?
+             ORDER BY created_at DESC LIMIT 1`
+          ).bind(biz.id, lang).first<{ full_json: string }>();
+        } catch {
+          // JSON1 unavailable — fall back to the latest audit in any language.
+        }
+        if (!row?.full_json) {
+          row = await env.DB.prepare(
+            `SELECT full_json FROM audits WHERE business_id = ? AND status = 'complete' ORDER BY created_at DESC LIMIT 1`
+          ).bind(biz.id).first<{ full_json: string }>();
+        }
         if (!row?.full_json) return new Response(JSON.stringify({ error: 'No complete audit found' }), {
           status: 404, headers: { 'Content-Type': 'application/json', ...CORS_HEADERS },
         });
@@ -262,7 +278,7 @@ export default {
       if (domains.length < 2) return jsonError('Provide at least 2 comma-separated domains', 400);
       const { limited } = await auditRateLimit(env, ip);
       if (limited) return rateLimitedResponse(60);
-      return handleCompare(domains, env);
+      return handleCompare(domains, env, lang);
     }
 
     // ── Monitor endpoint: GET/POST /api/monitor ───────────────────────────────
@@ -270,7 +286,7 @@ export default {
       return handleMonitorInfo(env);
     }
     if (pathname === '/api/monitor' && req.method === 'POST') {
-      return handleMonitor(req, env);
+      return handleMonitor(req, env, lang);
     }
 
     // ── Embed widget script: GET /embed.js ───────────────────────────────────
@@ -419,7 +435,7 @@ function rateLimitedResponse(retryAfter: number): Response {
 }
 
 // ── /api/compare ─────────────────────────────────────────────────────────────
-async function handleCompare(domains: string[], env: Env): Promise<Response> {
+async function handleCompare(domains: string[], env: Env, lang: string): Promise<Response> {
   const { runTechnicalSeo } = await import('./modules/technical_seo');
   const { runSchemaAudit }  = await import('./modules/schema_audit');
   const { runContentQuality } = await import('./modules/content_quality');
@@ -431,7 +447,7 @@ async function handleCompare(domains: string[], env: Env): Promise<Response> {
   await Promise.all(domains.map(async (domain) => {
     try {
       // Check KV cache first — free lookup
-      const cached = await getCachedAudit(env, domain);
+      const cached = await getCachedAudit(env, domain, lang);
       if (cached) {
         const parsed = JSON.parse(cached);
         results[domain] = {
@@ -533,21 +549,25 @@ function handleMonitorInfo(env: Env): Response {
   }), { headers: { 'Content-Type': 'application/json', ...CORS_HEADERS } });
 }
 
-async function handleMonitor(req: Request, env: Env): Promise<Response> {
+async function handleMonitor(req: Request, env: Env, lang: Lang = 'en'): Promise<Response> {
+  let requestLang = normaliseLang(lang);
+  const monitorError = (en: string, zh: string, status = 400) => jsonError(pick(requestLang, en, zh), status);
   try {
-    const { domain, email } = await req.json() as { domain?: string; email?: string };
+    const body = await req.json() as { domain?: string; email?: string; lang?: string };
+    const { domain, email } = body;
+    requestLang = normaliseLang(body.lang ?? lang);
     if (!domain || domain.length < 3 || !domain.includes('.')) {
-      return jsonError('Invalid domain', 400);
+      return monitorError('Invalid domain', '域名无效');
     }
 
     const mode = alertMode(env);
     let recipients: string[];
     if (mode === 'fixed') {
       recipients = alertEmails(env);
-      if (!recipients.length) return jsonError('No ALERT_EMAILS configured', 500);
+      if (!recipients.length) return monitorError('No ALERT_EMAILS configured', '未配置 ALERT_EMAILS', 500);
     } else {
       if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-        return jsonError('Invalid email', 400);
+        return monitorError('Invalid email', '邮箱地址无效');
       }
       recipients = [email.toLowerCase()];
     }
@@ -559,22 +579,26 @@ async function handleMonitor(req: Request, env: Env): Promise<Response> {
         domain TEXT NOT NULL,
         email TEXT NOT NULL,
         last_overall INTEGER DEFAULT 0,
+        lang TEXT DEFAULT 'en',
         created_at INTEGER DEFAULT (unixepoch()),
         UNIQUE(domain, email)
       )
     `).run();
+    // Existing deployments created this table without the lang column.
+    try { await env.DB.prepare(`ALTER TABLE monitor_subs ADD COLUMN lang TEXT DEFAULT 'en'`).run(); } catch { /* already exists */ }
 
     for (const recipient of recipients) {
       await env.DB.prepare(
-        `INSERT OR IGNORE INTO monitor_subs (domain, email) VALUES (?, ?)`
-      ).bind(domain.toLowerCase(), recipient).run();
+        `INSERT INTO monitor_subs (domain, email, lang) VALUES (?, ?, ?)
+         ON CONFLICT(domain, email) DO UPDATE SET lang = excluded.lang`
+      ).bind(domain.toLowerCase(), recipient, requestLang).run();
     }
 
     return new Response(JSON.stringify({ ok: true, mode }), {
       headers: { 'Content-Type': 'application/json', ...CORS_HEADERS },
     });
   } catch {
-    return jsonError('Failed to save subscription', 500);
+    return monitorError('Failed to save subscription', '保存订阅失败', 500);
   }
 }
 
@@ -586,8 +610,11 @@ async function runMonitoringAlerts(env: Env): Promise<void> {
     const fixedRecipients = new Set(alertEmails(env));
     if (mode === 'fixed' && fixedRecipients.size === 0) return;
 
+    // Add the language column for subscriptions created before it existed.
+    try { await env.DB.prepare(`ALTER TABLE monitor_subs ADD COLUMN lang TEXT DEFAULT 'en'`).run(); } catch { /* already exists */ }
+
     const rows = await env.DB.prepare(
-      `SELECT domain, email, last_overall FROM monitor_subs ORDER BY domain`
+      `SELECT domain, email, last_overall, lang FROM monitor_subs ORDER BY domain`
     ).all();
 
     if (!rows.results?.length) return;
@@ -596,7 +623,7 @@ async function runMonitoringAlerts(env: Env): Promise<void> {
     const { runSchemaAudit }  = await import('./modules/schema_audit');
     const { runContentQuality } = await import('./modules/content_quality');
 
-    for (const row of rows.results as { domain: string; email: string; last_overall: number }[]) {
+    for (const row of rows.results as { domain: string; email: string; last_overall: number; lang?: string }[]) {
       try {
         if (mode === 'fixed' && !fixedRecipients.has(row.email.toLowerCase())) continue;
 
@@ -617,7 +644,7 @@ async function runMonitoringAlerts(env: Env): Promise<void> {
         const delta = newScore - row.last_overall;
 
         if (Math.abs(delta) >= 5 && provider) {
-          await sendAlertEmail(env, provider, row.email, row.domain, row.last_overall, newScore, delta);
+          await sendAlertEmail(env, provider, row.email, row.domain, row.last_overall, newScore, delta, normaliseLang(row.lang));
         }
 
         await env.DB.prepare(
@@ -636,29 +663,39 @@ async function sendAlertEmail(
   oldScore: number,
   newScore: number,
   delta: number,
+  lang: Lang = 'en',
 ): Promise<void> {
-  const direction = delta > 0 ? '📈 improved' : '📉 dropped';
-  const auditUrl  = `https://geoscoreapp.pages.dev/?d=${domain}`;
-  const subject = `${domain} SEO score ${direction} by ${Math.abs(delta)} points`;
+  const direction = delta > 0 ? pick(lang, '📈 improved', '📈 提升') : pick(lang, '📉 dropped', '📉 下降');
+  const auditUrl  = `https://geoscoreapp.pages.dev/?d=${domain}${lang === 'zh' ? '&lang=zh' : ''}`;
+  const subject = pick(
+    lang,
+    `${domain} SEO score ${direction} by ${Math.abs(delta)} points`,
+    `${domain} SEO 得分${direction} ${Math.abs(delta)} 分`,
+  );
+  const deltaLine = pick(
+    lang,
+    `${direction} from ${oldScore} (${delta > 0 ? '+' : ''}${delta} points)`,
+    `较 ${oldScore} ${direction} ${Math.abs(delta)} 分`,
+  );
   const html = `
         <div style="font-family:Inter,Arial,sans-serif;max-width:520px;margin:auto;padding:32px;background:#fff;border-radius:16px;border:1px solid #e2e8f0">
-          <h2 style="margin:0 0 8px;font-size:20px;color:#1e293b">SEO Score Alert</h2>
-          <p style="margin:0 0 20px;color:#64748b;font-size:14px">Weekly update for <strong>${domain}</strong></p>
+          <h2 style="margin:0 0 8px;font-size:20px;color:#1e293b">${pick(lang, 'SEO Score Alert', 'SEO 得分提醒')}</h2>
+          <p style="margin:0 0 20px;color:#64748b;font-size:14px">${pick(lang, 'Weekly update for', '每周更新：')} <strong>${domain}</strong></p>
           <div style="background:${delta>0?'#dcfce7':'#fee2e2'};border-radius:12px;padding:20px;text-align:center;margin-bottom:20px">
             <div style="font-size:36px;font-weight:800;color:${delta>0?'#15803d':'#b91c1c'}">${newScore}</div>
-            <div style="font-size:13px;color:${delta>0?'#166534':'#991b1b'};margin-top:4px">${direction} from ${oldScore} (${delta>0?'+':''}${delta} points)</div>
+            <div style="font-size:13px;color:${delta>0?'#166534':'#991b1b'};margin-top:4px">${deltaLine}</div>
           </div>
-          <a href="${auditUrl}" style="display:block;text-align:center;background:#2563eb;color:#fff;padding:12px 24px;border-radius:10px;text-decoration:none;font-weight:600;font-size:14px">View Full Audit →</a>
-          <p style="margin-top:16px;font-size:11px;color:#94a3b8;text-align:center">You subscribed to weekly alerts for ${domain}. <a href="${auditUrl}" style="color:#94a3b8">Unsubscribe</a></p>
+          <a href="${auditUrl}" style="display:block;text-align:center;background:#2563eb;color:#fff;padding:12px 24px;border-radius:10px;text-decoration:none;font-weight:600;font-size:14px">${pick(lang, 'View Full Audit →', '查看完整审计 →')}</a>
+          <p style="margin-top:16px;font-size:11px;color:#94a3b8;text-align:center">${pick(lang, `You subscribed to weekly alerts for ${domain}.`, `你订阅了 ${domain} 的每周提醒。`)} <a href="${auditUrl}" style="color:#94a3b8">${pick(lang, 'Unsubscribe', '取消订阅')}</a></p>
         </div>`;
   const text = [
-    'SEO Score Alert',
+    pick(lang, 'SEO Score Alert', 'SEO 得分提醒'),
     '',
-    `Weekly update for ${domain}`,
-    `Score: ${newScore}`,
-    `${direction} from ${oldScore} (${delta > 0 ? '+' : ''}${delta} points)`,
+    pick(lang, `Weekly update for ${domain}`, `每周更新：${domain}`),
+    pick(lang, `Score: ${newScore}`, `得分：${newScore}`),
+    deltaLine,
     '',
-    `View full audit: ${auditUrl}`,
+    pick(lang, `View full audit: ${auditUrl}`, `查看完整审计：${auditUrl}`),
   ].join('\n');
 
   if (provider === 'cloudflare') {

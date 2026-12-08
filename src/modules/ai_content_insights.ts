@@ -1,5 +1,6 @@
 import type { Env } from '../lib/types';
 import { callLlm } from '../lib/llm';
+import { type Lang, langDirective, pick } from '../lib/i18n';
 
 export interface AiContentInsightsResult {
   business_context: {
@@ -72,9 +73,9 @@ PAGE CONTENT:
 ${pageText.slice(0, 3500)}`;
 }
 
-async function callAiModel(domain: string, pageText: string, env: Env): Promise<AiContentInsightsResult | null> {
+async function callAiModel(domain: string, pageText: string, env: Env, lang: Lang = 'en'): Promise<AiContentInsightsResult | null> {
   const text = await callLlm([
-    { role: 'system', content: SYSTEM_PROMPT },
+    { role: 'system', content: SYSTEM_PROMPT + langDirective(lang) },
     { role: 'user', content: buildAnalysisPrompt(domain, pageText) },
   ], 1024, env);
   // Extract the largest JSON object from the response (handle preamble/postamble text)
@@ -93,9 +94,9 @@ async function callAiModel(domain: string, pageText: string, env: Env): Promise<
 
   return {
     business_context: {
-      description:    String(bc.description    ?? `${domain} — a business website`),
-      industry_niche: String(bc.industry_niche ?? 'General'),
-      target_audience: String(bc.target_audience ?? 'General audience'),
+      description:    String(bc.description    ?? pick(lang, `${domain} — a business website`, `${domain} —— 一个商业网站`)),
+      industry_niche: String(bc.industry_niche ?? pick(lang, 'General', '通用')),
+      target_audience: String(bc.target_audience ?? pick(lang, 'General audience', '普通受众')),
     },
     content_analysis: {
       summary:    String(ca.summary    ?? ''),
@@ -126,6 +127,7 @@ export async function runAiContentInsights(
   domain: string,
   env: Env,
   pageText?: string,
+  lang: Lang = 'en',
 ): Promise<AiContentInsightsResult | null> {
   // pageText is pre-extracted by audit.ts from technical_seo to avoid a separate fetch
   // (Cloudflare Workers subrequest limit would be exceeded with an extra fetch here)
@@ -134,7 +136,7 @@ export async function runAiContentInsights(
   // callLlm handles CF Workers AI → Groq fallback automatically.
   // Returns null when both are unavailable — caller suppresses the module.
   try {
-    const result = await callAiModel(domain, pageText, env);
+    const result = await callAiModel(domain, pageText, env, lang);
     if (result) return result;
   } catch { /* both CF AI and Groq unavailable — skip module */ }
 

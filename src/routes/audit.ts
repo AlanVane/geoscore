@@ -3,6 +3,7 @@ import { createSseStream } from '../lib/sse';
 import { getCachedAudit, setCachedAudit } from '../lib/cache';
 import { fetchWithTimeout } from '../lib/http';
 import { detectBotChallenge } from '../lib/bot-detection';
+import { localizeAudit, localizeSseEvent, type Lang } from '../lib/i18n';
 import { upsertBusiness } from '../modules/resolver';
 import { runTechnicalSeo } from '../modules/technical_seo';
 import { runSchemaAudit } from '../modules/schema_audit';
@@ -92,12 +93,13 @@ function buildPageFingerprint(html: string, domain: string): string {
   return `${domain} ${title} ${desc} ${body}`.trim();
 }
 
-export function handleAudit(domain: string, env: Env): Response {
+export function handleAudit(domain: string, env: Env, lang: Lang = 'en'): Response {
   const cleanDomain = normaliseDomain(domain);
 
-  return createSseStream(async (emit) => {
+  return createSseStream(async (emitRaw) => {
+    const emit = (event: string, data: unknown) => emitRaw(event, localizeSseEvent(event, data, lang));
     emit('progress', { module: 'cache', status: 'checking' });
-    const cached = await getCachedAudit(env, cleanDomain);
+    const cached = await getCachedAudit(env, cleanDomain, lang);
     if (cached) {
       const parsed = JSON.parse(cached);
       emit('section', { module: 'cache_hit', status: 'ok', data: parsed });
@@ -305,7 +307,7 @@ export function handleAudit(domain: string, env: Env): Response {
         modules.authority = r;
         emit('section', { module: 'authority', ...r });
       }),
-      runModule('geo_predicted', () => runGeoPredicted(cleanDomain, env, sharedHtml, verticalOverride, locationOverride), 25000).then(r => {
+      runModule('geo_predicted', () => runGeoPredicted(cleanDomain, env, sharedHtml, verticalOverride, locationOverride, lang), 25000).then(r => {
         modules.geo_predicted = r;
         // Suppress when AI was unavailable and results are generic templates
         const geoData = r.data as { is_reliable?: boolean } | null;
@@ -315,7 +317,7 @@ export function handleAudit(domain: string, env: Env): Response {
           emit('section', { module: 'geo_predicted', ...r });
         }
       }),
-      runModule('keywords', () => runKeywords(cleanDomain, env, sharedHtml, verticalOverride, locationOverride), 20000).then(r => {
+      runModule('keywords', () => runKeywords(cleanDomain, env, sharedHtml, verticalOverride, locationOverride, lang), 20000).then(r => {
         modules.keywords = r;
         // Suppress when AI was unavailable and seeds are bigram-extracted guesses
         const kwData = r.data as { is_reliable?: boolean } | null;
@@ -395,7 +397,7 @@ export function handleAudit(domain: string, env: Env): Response {
     ].filter(Boolean).join('\n');
     modules.ai_content_insights = await runModule(
       'ai_content_insights',
-      () => runAiContentInsights(cleanDomain, env, aiPageText),
+      () => runAiContentInsights(cleanDomain, env, aiPageText, lang),
       30000,
     );
     // Suppress when AI was unavailable — null data means no useful output
@@ -417,14 +419,14 @@ export function handleAudit(domain: string, env: Env): Response {
     );
     emit('section', { module: 'recommendations', ...modules.recommendations });
 
-    const fullAudit = {
+    const fullAudit = localizeAudit({
       audit_id: auditId,
       business_id: businessId,
       domain: cleanDomain,
       ...scores,
       modules,
       created_at: Date.now(),
-    };
+    }, lang);
 
     await env.DB.prepare(
       `UPDATE audits SET status='complete', foundation_score=?, weakness_score=?,
@@ -435,7 +437,7 @@ export function handleAudit(domain: string, env: Env): Response {
     // Fall back to 2 hours when AI was unavailable so quota-refresh is caught sooner.
     const geoData = modules.geo_predicted?.data as { is_reliable?: boolean } | null | undefined;
     const cacheTtl = geoData?.is_reliable === false ? 60 * 60 * 2 : 60 * 60 * 6;
-    await setCachedAudit(env, cleanDomain, auditId, cacheTtl);
+    await setCachedAudit(env, cleanDomain, lang, auditId, cacheTtl);
     emit('complete', fullAudit);
   });
 }

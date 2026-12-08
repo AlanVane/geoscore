@@ -1,6 +1,7 @@
 import type { Env } from '../lib/types';
+import { type Lang, langDirective, pick } from '../lib/i18n';
 
-export async function handleFix(req: Request, env: Env): Promise<Response> {
+export async function handleFix(req: Request, env: Env, lang: Lang = 'en'): Promise<Response> {
   let body: { domain?: string; title?: string; why?: string; template_id?: string };
   try {
     body = await req.json() as typeof body;
@@ -34,14 +35,15 @@ export async function handleFix(req: Request, env: Env): Promise<Response> {
       messages: [
         {
           role: 'system',
-          content: 'You are a precise technical SEO and GEO consultant. Write complete, copy-paste-ready fix guides. Use numbered steps. Show exact code. No marketing language.',
+          content: 'You are a precise technical SEO and GEO consultant. Write complete, copy-paste-ready fix guides. Use numbered steps. Show exact code. No marketing language.' + langDirective(lang),
         },
         { role: 'user', content: prompt },
       ],
       stream: true,
     } as Parameters<typeof env.AI.run>[1]);
   } catch {
-    const errMsg = 'data: {"response":"AI is temporarily unavailable — please try again in a moment."}\ndata: [DONE]\n\n';
+    const message = pick(lang, 'AI is temporarily unavailable — please try again in a moment.', 'AI 暂时不可用 —— 请稍后重试。');
+    const errMsg = `data: ${JSON.stringify({ response: message })}\ndata: [DONE]\n\n`;
     return new Response(errMsg, {
       status: 200,
       headers: {

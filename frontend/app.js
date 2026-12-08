@@ -1,4 +1,8 @@
 const API = 'https://geo-audit-api.alanpally.com';  // direct Worker — bypasses Pages proxy SSE buffering
+function apiUrl(path) {
+  const url = `${API}${path}`;
+  return window.geoscoreI18n?.lang === 'zh' ? `${url}${url.includes('?') ? '&' : '?'}lang=zh` : url;
+}
 let currentAuditId = null;
 let currentDomain = '';
 const recMap = new Map(); // index → rec object, rebuilt on each audit
@@ -19,6 +23,15 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     const si = document.getElementById('search-input');
     if (si) { si.focus(); si.select(); si.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+  }
+});
+
+// Re-run the current audit when the UI language changes so backend content
+// matches the selected language (results are cached per language).
+document.addEventListener('geoscore:langchange', () => {
+  const auditEl = document.getElementById('audit');
+  if (currentDomain && auditEl && !auditEl.classList.contains('hidden')) {
+    startAudit(currentDomain);
   }
 });
 
@@ -648,7 +661,7 @@ async function handleLlmsGen(btn) {
   btn.textContent = '⏳ Generating… 0s';
 
   try {
-    const res = await fetch(`${API}/api/llms-gen`, {
+    const res = await fetch(apiUrl('/api/llms-gen'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -744,7 +757,7 @@ async function loadSharedAudit(domain) {
   if (progressEl) progressEl.classList.remove('hidden');
 
   try {
-    const res = await fetch(`${API}/api/share/${encodeURIComponent(domain)}`);
+    const res = await fetch(apiUrl(`/api/share/${encodeURIComponent(domain)}`));
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
       throw new Error(err.error || `HTTP ${res.status}`);
@@ -1481,7 +1494,7 @@ async function handleSchemaGen(btn) {
   btn.textContent = '⏳ Generating… 0s';
 
   try {
-    const res = await fetch(`${API}/api/schema-gen`, {
+    const res = await fetch(apiUrl('/api/schema-gen'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -1532,7 +1545,7 @@ async function handleGeoProbe(btn) {
   result.innerHTML = '<div class="text-xs text-slate-400">Querying DuckDuckGo knowledge graph…</div>';
 
   try {
-    const res = await fetch(`${API}/api/geo-probe`, {
+    const res = await fetch(apiUrl('/api/geo-probe'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ domain: btn.dataset.domain, businessName: btn.dataset.name }),
@@ -1617,7 +1630,7 @@ async function handleSerpGen(btn) {
   btn.textContent = '⏳ Generating…';
 
   try {
-    const res = await fetch(`${API}/api/serp-gen`, {
+    const res = await fetch(apiUrl('/api/serp-gen'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -1988,7 +2001,7 @@ async function fetchLighthouse(domain) {
     }
   }
   try {
-    const res = await fetch(`${API}/api/lighthouse?domain=${encodeURIComponent(domain)}`);
+    const res = await fetch(apiUrl(`/api/lighthouse?domain=${encodeURIComponent(domain)}`));
     const json = await res.json();
     if (!res.ok || !json.ok) {
       renderSection({ module: 'lighthouse', status: 'failed', error: json.error ?? `HTTP ${res.status}`, data: null, duration_ms: null });
@@ -2055,7 +2068,7 @@ function updateCwvPillsFromLighthouse(lh) {
 // fresh=true adds ?fresh=1 so the server atomically busts its cache before re-auditing
 function openAuditStream(domain, attempt, fresh = false) {
   const freshParam = (fresh && attempt === 0) ? '?fresh=1' : '';
-  const es = new EventSource(`${API}/api/audit/${encodeURIComponent(domain)}${freshParam}`);
+  const es = new EventSource(apiUrl(`/api/audit/${encodeURIComponent(domain)}${freshParam}`));
 
   es.addEventListener('progress', (e) => {
     const d = JSON.parse(e.data);
@@ -2661,7 +2674,10 @@ function wireActionButtons(data) {
         const res = await fetch(`${API}/api/monitor`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(monitorMode === 'fixed' ? { domain: data.domain } : { domain: data.domain, email }),
+          body: JSON.stringify({
+            ...(monitorMode === 'fixed' ? { domain: data.domain } : { domain: data.domain, email }),
+            lang: window.geoscoreI18n?.lang || 'en',
+          }),
         });
         const json = await res.json().catch(() => ({}));
         if (msg) {
@@ -4103,7 +4119,7 @@ async function toggleWhatToDo(btn) {
   }, 1000);
 
   try {
-    const res = await fetch(`${API}/api/fix`, {
+    const res = await fetch(apiUrl('/api/fix'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -4245,7 +4261,7 @@ async function sendChat() {
   }, 1000);
 
   try {
-    const res = await fetch(`${API}/api/chat/${currentAuditId}`, {
+    const res = await fetch(apiUrl(`/api/chat/${currentAuditId}`), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ question: q, session_id: sessionId }),
@@ -5646,7 +5662,7 @@ async function runCompetitorComparison() {
     </div>`;
 
   try {
-    const res = await fetch(`${API}/api/compare?domains=${encodeURIComponent(currentDomain)},${encodeURIComponent(raw)}`);
+    const res = await fetch(apiUrl(`/api/compare?domains=${encodeURIComponent(currentDomain)},${encodeURIComponent(raw)}`));
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
 

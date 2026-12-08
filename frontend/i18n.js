@@ -1398,6 +1398,12 @@
       },
     ],
     [
+      /^📤 Viewing saved audit for (.+) · Run a new audit to get fresh results$/,
+      function (m) {
+        return "📤 正在查看 " + m[1] + " 的已保存审计 · 运行新审计以获取最新结果";
+      },
+    ],
+    [
       /^Generating… (.+)$/,
       function (m) {
         return "正在生成… " + m[1];

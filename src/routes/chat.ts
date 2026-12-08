@@ -1,7 +1,8 @@
 import type { Env } from '../lib/types';
 import { CHAT_SYSTEM } from '../prompts';
+import { type Lang, langDirective, pick } from '../lib/i18n';
 
-export async function handleChat(req: Request, auditId: string, env: Env, ctx: ExecutionContext): Promise<Response> {
+export async function handleChat(req: Request, auditId: string, env: Env, ctx: ExecutionContext, lang: Lang = 'en'): Promise<Response> {
   let body: { question?: string; session_id?: string };
   try {
     body = await req.json() as { question?: string; session_id?: string };
@@ -50,8 +51,11 @@ export async function handleChat(req: Request, auditId: string, env: Env, ctx: E
     ? JSON.stringify(JSON.parse(audit.full_json)).slice(0, 6000)
     : audit.summary_json ?? '';
 
+  const chatSystem = lang === 'zh'
+    ? CHAT_SYSTEM.replace('say exactly: "That isn\'t in this audit."', 'say exactly: "本次审计中没有这项信息。"')
+    : CHAT_SYSTEM;
   const messages = [
-    { role: 'system' as const, content: `${CHAT_SYSTEM}\n\nAUDIT DATA:\n${auditContext}` },
+    { role: 'system' as const, content: `${chatSystem}${langDirective(lang)}\n\nAUDIT DATA:\n${auditContext}` },
     ...history.results.map((h) => ({ role: h.role as 'user' | 'assistant', content: h.content })),
     { role: 'user' as const, content: question },
   ];
@@ -64,7 +68,8 @@ export async function handleChat(req: Request, auditId: string, env: Env, ctx: E
       stream: true,
     } as Parameters<typeof env.AI.run>[1]);
   } catch {
-    const errMsg = 'data: {"response":"AI is temporarily unavailable — please try again in a moment."}\ndata: [DONE]\n\n';
+    const message = pick(lang, 'AI is temporarily unavailable — please try again in a moment.', 'AI 暂时不可用 —— 请稍后重试。');
+    const errMsg = `data: ${JSON.stringify({ response: message })}\ndata: [DONE]\n\n`;
     return new Response(errMsg, {
       headers: {
         'Content-Type': 'text/event-stream',

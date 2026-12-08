@@ -1,4 +1,5 @@
 import type { Env } from '../lib/types';
+import { type Lang, langDirective, pick } from '../lib/i18n';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -6,7 +7,7 @@ const CORS = {
   'Access-Control-Allow-Headers': 'Content-Type',
 };
 
-export async function handleLlmsGen(req: Request, env: Env): Promise<Response> {
+export async function handleLlmsGen(req: Request, env: Env, lang: Lang = 'en'): Promise<Response> {
   let domain = '';
   let vertical = 'business';
   let keywords: string[] = [];
@@ -60,7 +61,7 @@ Context:
 - Key topics/keywords: ${kwList}
 - Schema types implemented: ${schemaList}
 
-Write ONLY the llms.txt content. No explanation, no preamble. Be specific and accurate. For pages you cannot know, use realistic generic paths like /about, /services, /contact, /blog.`;
+Write ONLY the llms.txt content. No explanation, no preamble. Be specific and accurate. For pages you cannot know, use realistic generic paths like /about, /services, /contact, /blog.${langDirective(lang)}`;
 
   try {
     const stream = await (env.AI as any).run('@cf/meta/llama-3.1-8b-instruct', {
@@ -77,7 +78,7 @@ Write ONLY the llms.txt content. No explanation, no preamble. Be specific and ac
       },
     });
   } catch {
-    return new Response(JSON.stringify({ error: 'AI unavailable — try again shortly' }), {
+    return new Response(JSON.stringify({ error: pick(lang, 'AI unavailable — try again shortly', 'AI 暂时不可用 —— 请稍后重试。') }), {
       status: 503,
       headers: { 'Content-Type': 'application/json', ...CORS },
     });

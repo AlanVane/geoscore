@@ -1,4 +1,5 @@
 import type { Env } from '../lib/types';
+import { type Lang, langDirective, pick } from '../lib/i18n';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -6,7 +7,7 @@ const CORS = {
   'Access-Control-Allow-Headers': 'Content-Type',
 };
 
-export async function handleSerpGen(req: Request, env: Env): Promise<Response> {
+export async function handleSerpGen(req: Request, env: Env, lang: Lang = 'en'): Promise<Response> {
   let title = '';
   let description = '';
   let domain = '';
@@ -42,7 +43,7 @@ Requirements:
 - "description": 140-155 characters. Clear value proposition. Natural call to action. Hard limit: 155 chars.
 
 Output the JSON object only, like this:
-{"title": "...", "description": "..."}`;
+{"title": "...", "description": "..."}${langDirective(lang)}`;
 
   try {
     const result = await (env.AI as any).run('@cf/meta/llama-3.1-8b-instruct', {
@@ -80,7 +81,7 @@ Output the JSON object only, like this:
       { headers: { 'Content-Type': 'application/json', ...CORS } }
     );
   } catch {
-    return new Response(JSON.stringify({ error: 'AI unavailable — try again shortly' }), {
+    return new Response(JSON.stringify({ error: pick(lang, 'AI unavailable — try again shortly', 'AI 暂时不可用 —— 请稍后重试。') }), {
       status: 503, headers: { 'Content-Type': 'application/json', ...CORS },
     });
   }
