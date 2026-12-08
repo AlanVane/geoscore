@@ -499,11 +499,11 @@ async function handleCompare(domains: string[], env: Env): Promise<Response> {
 }
 
 // ── /api/monitor ─────────────────────────────────────────────────────────────
-type AlertsMode = 'public' | 'fixed';
+type AlertMode = 'public' | 'fixed';
 type EmailProvider = 'cloudflare' | 'resend';
 
-function alertsMode(env: Env): AlertsMode {
-  return env.ALERTS_MODE === 'fixed' ? 'fixed' : 'public';
+function alertMode(env: Env): AlertMode {
+  return env.ALERT_MODE === 'fixed' ? 'fixed' : 'public';
 }
 
 function alertEmails(env: Env): string[] {
@@ -528,7 +528,7 @@ function emailProvider(env: Env): EmailProvider | null {
 
 function handleMonitorInfo(env: Env): Response {
   return new Response(JSON.stringify({
-    mode: alertsMode(env),
+    mode: alertMode(env),
     enabled: emailProvider(env) !== null,
   }), { headers: { 'Content-Type': 'application/json', ...CORS_HEADERS } });
 }
@@ -540,7 +540,7 @@ async function handleMonitor(req: Request, env: Env): Promise<Response> {
       return jsonError('Invalid domain', 400);
     }
 
-    const mode = alertsMode(env);
+    const mode = alertMode(env);
     let recipients: string[];
     if (mode === 'fixed') {
       recipients = alertEmails(env);
@@ -582,7 +582,7 @@ async function handleMonitor(req: Request, env: Env): Promise<Response> {
 async function runMonitoringAlerts(env: Env): Promise<void> {
   try {
     const provider = emailProvider(env);
-    const mode = alertsMode(env);
+    const mode = alertMode(env);
     const fixedRecipients = new Set(alertEmails(env));
     if (mode === 'fixed' && fixedRecipients.size === 0) return;
 

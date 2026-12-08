@@ -218,8 +218,8 @@ Set `ALERT_FROM` to an address on that domain, for example `alerts@example.com`.
 
 Recipient rules:
 
-- Workers Paid with a sending domain: any recipient. Use `ALERTS_MODE = "public"` for open subscriptions.
-- Workers Free with a sending domain: only verified destination addresses. Use `ALERTS_MODE = "fixed"` and list those addresses in `ALERT_EMAILS`. Restrict the binding too:
+- Workers Paid with a sending domain: any recipient. Use `ALERT_MODE = "public"` for open subscriptions.
+- Workers Free with a sending domain: only verified destination addresses. Use `ALERT_MODE = "fixed"` and list those addresses in `ALERT_EMAILS`. Restrict the binding too:
 
 ```toml
 [[send_email]]
@@ -237,7 +237,7 @@ npx wrangler secret put RESEND_API_KEY
 
 Set `EMAIL_PROVIDER = "resend"` when both a `send_email` binding and `RESEND_API_KEY` are present. If only one is configured, it is selected automatically.
 
-`ALERTS_MODE` controls who receives alerts:
+`ALERT_MODE` controls who receives alerts:
 
 - `public`: the `/api/monitor` form accepts any email (Paid Cloudflare or Resend).
 - `fixed`: the form subscribes every address in `ALERT_EMAILS` for the requested domain (Cloudflare Free, or a private deployment).
@@ -262,7 +262,7 @@ Leave it empty to skip (keyword module uses Workers AI fallback instead).
 | `SEARXNG_URL` | No | URL of a SearXNG search instance |
 | `DAILY_BROWSER_BUDGET_SECONDS` | No | Max seconds/day for browser-based checks (default: 540) |
 | `EMAIL_PROVIDER` | No | `auto` (default), `cloudflare`, or `resend` |
-| `ALERTS_MODE` | No | `public` or `fixed` (fixed uses `ALERT_EMAILS`) |
+| `ALERT_MODE` | No | `public` or `fixed` (fixed uses `ALERT_EMAILS`) |
 | `ALERT_EMAILS` | No | Comma-separated recipients for `fixed` mode |
 | `ALERT_FROM` | No | Sender address; required for Cloudflare Email Sending, defaults to the Resend sender |
 | `RESEND_API_KEY` | No | Resend API key for weekly monitoring alert emails |

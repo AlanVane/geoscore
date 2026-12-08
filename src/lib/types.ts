@@ -9,7 +9,7 @@ export interface Env {
   SEARXNG_URL: string;
   DAILY_BROWSER_BUDGET_SECONDS: string;
   EMAIL_PROVIDER?: 'auto' | 'cloudflare' | 'resend';
-  ALERTS_MODE?: 'public' | 'fixed';
+  ALERT_MODE?: 'public' | 'fixed';
   ALERT_EMAILS?: string;
   ALERT_FROM?: string;
   RESEND_API_KEY?: string;

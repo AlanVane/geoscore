@@ -71,8 +71,8 @@ DAILY_BROWSER_BUDGET_SECONDS = "540"
 
 # Email alerts. ALERT_FROM is required for Cloudflare Email Sending.
 # ALERT_FROM = "alerts@yourdomain.com"
-# ALERTS_MODE = "public"      # public | fixed
-# ALERT_EMAILS = ""           # comma-separated, used when ALERTS_MODE = "fixed"
+# ALERT_MODE = "public"      # public | fixed
+# ALERT_EMAILS = ""           # comma-separated, used when ALERT_MODE = "fixed"
 # EMAIL_PROVIDER = "auto"     # auto | cloudflare | resend
 
 # ── Secrets (set via `wrangler secret put`, NOT in this file) ─────────────────
