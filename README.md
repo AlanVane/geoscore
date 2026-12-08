@@ -63,6 +63,14 @@ Each audit module runs in parallel. Results stream back to the browser via **Ser
 
 ---
 
+## Languages
+
+The UI ships in English and Simplified Chinese. It follows the browser language by default, the nav switcher changes it live, and the choice is stored in `localStorage`. Add `?lang=zh` or `?lang=en` to a URL to force a language.
+
+Frontend labels are translated by `frontend/i18n.js`; audit findings and AI-generated copy from the Worker remain in English. To add another language, extend the `ZH` dictionary and `PATTERNS` list in that file.
+
+---
+
 ## Fork & Deploy in ~10 minutes
 
 ### Prerequisites
@@ -278,6 +286,7 @@ geoscore/
 ├── frontend/               # Static site (Cloudflare Pages)
 │   ├── index.html          # Single-page app shell
 │   ├── app.js              # All UI logic (~3 700 lines)
+│   ├── i18n.js             # English → Chinese UI translation layer
 │   ├── print.css           # Print stylesheet
 │   ├── _headers            # Cloudflare Pages HTTP headers
 │   └── _redirects          # Cloudflare Pages redirects
