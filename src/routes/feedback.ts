@@ -50,15 +50,14 @@ export async function handleFeedback(req: Request, env: Env): Promise<Response> 
       // reported_value carries the page fingerprint text for vertical corrections
       if (body.reported_value) {
         try {
-          const embedding = await env.AI.run('@cf/baai/bge-small-en-v1.5', {
-            text: body.reported_value,
-          } as Parameters<typeof env.AI.run>[1]) as { data: number[][] };
+          const embedding = await env.AI.run('@cf/baai/bge-small-en-v1.5', { text: body.reported_value });
+          const vector = 'data' in embedding ? embedding.data?.[0] : undefined;
 
-          if (embedding?.data?.[0]) {
+          if (vector) {
             const vectorId = `${domain}-${Date.now()}`;
             await (env.VECTORS as any).upsert([{
               id: vectorId,
-              values: embedding.data[0],
+              values: vector,
               metadata: { domain, vertical: body.correct_value },
             }]);
           }

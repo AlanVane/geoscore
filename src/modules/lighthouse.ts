@@ -34,7 +34,7 @@ async function fetchPsi(
   const endpoint = `${PSI_BASE}?url=${encodeURIComponent(url)}&strategy=${strategy}&key=${apiKey}&category=performance`;
   try {
     const res = await fetch(endpoint, { signal: AbortSignal.timeout(28000) });
-    const body = await res.json().catch(() => null);
+    const body = await res.json<{ error?: { message?: string } }>().catch(() => null);
     if (!res.ok) {
       return {
         data: null,
