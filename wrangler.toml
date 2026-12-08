@@ -2,19 +2,21 @@ name = "audit-api"
 main = "src/index.ts"
 compatibility_date = "2025-09-23"
 compatibility_flags = ["nodejs_compat"]
+workers_dev = false
+preview_urls = false
 
 [[d1_databases]]
 binding = "DB"
 database_name = "audit-db"
-database_id = "40e24c90-028c-4c9c-b202-88cb6d892a45"
+database_id = "4fcc587c-7364-4f5a-b0c2-2531a4f0d152"
 
 [[kv_namespaces]]
 binding = "AUDIT_KV"
-id = "ea17e4192b59401587bdc22889b9d975"
+id = "6e34b1b761754f93b8b7b372e894af8c"
 
 [[kv_namespaces]]
 binding = "BUDGET_KV"
-id = "be511b47bdaf4ea8b476b14ce2146893"
+id = "cf5573e52dd143f899554a7e424a345c"
 
 [[vectorize]]
 binding = "VECTORS"
@@ -22,6 +24,10 @@ index_name = "audit-vectors"
 
 [ai]
 binding = "AI"
+
+[[routes]]
+pattern = "geo-audit-api.alanpally.com"
+custom_domain = true
 
 # Email alerts: Cloudflare Email Sending on the onboarded alanpally.com domain
 [[send_email]]
@@ -31,7 +37,7 @@ name = "EMAIL"
 crons = ["0 2 * * *", "0 8 * * 1"]
 
 [vars]
-NOMINATIM_USER_AGENT = "GeoAuditTool/1.0 (contact@example.com)"
+NOMINATIM_USER_AGENT = "GeoAuditTool/1.0 (tech@alanpally.com)"
 SEARXNG_URL = ""
 DAILY_BROWSER_BUDGET_SECONDS = "540"
 ALERT_FROM = "alerts@alanpally.com"

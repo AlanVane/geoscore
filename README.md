@@ -1,15 +1,15 @@
 # GeoScore — SEO & AI Visibility Audit Tool
 
 <p align="center">
-  <a href="https://geoscoreapp.pages.dev">
-    <img src="https://geoscoreapp.pages.dev/og-image.svg" alt="GeoScore — Free SEO & AI Visibility Audit" width="100%"/>
+  <a href="https://geoscore.alanpally.com">
+    <img src="https://geoscore.alanpally.com/og-image.svg" alt="GeoScore — Free SEO & AI Visibility Audit" width="100%"/>
   </a>
 </p>
 
 A free, open-source SEO and AI-visibility audit tool that analyses any website in under 60 seconds. Built entirely on **Cloudflare's free tier** (Workers, Pages, D1, KV, Vectorize, Workers AI).
 
-**Live demo → [geoscoreapp.pages.dev](https://geoscoreapp.pages.dev)**  
-**Example → [stripe.com audit](https://geoscoreapp.pages.dev/?d=stripe.com)**
+**Live demo → [geoscore.alanpally.com](https://geoscore.alanpally.com)**  
+**Example → [stripe.com audit](https://geoscore.alanpally.com/?d=stripe.com)**
 
 ---
 
@@ -139,7 +139,7 @@ Also update the `NOMINATIM_USER_AGENT` variable with your own contact info (requ
 NOMINATIM_USER_AGENT = "YourAppName/1.0 (you@yourdomain.com)"
 ```
 
-> **Note:** `wrangler.toml` is in `.gitignore` so your IDs are never committed. Only `wrangler.toml.example` is tracked.
+> **Note:** This repository tracks a working `wrangler.toml` for the deployed instance. When forking, replace the resource IDs, routes and vars with your own. `wrangler.toml.example` has placeholders.
 
 ---
 
@@ -163,11 +163,13 @@ Open `frontend/app.js` and update line 1:
 // Change this:
 const API = 'https://audit-api.sprawf.workers.dev';
 
-// To your Worker's URL (you get this after deploying in Step 7):
-const API = 'https://audit-api.YOUR_SUBDOMAIN.workers.dev';
+// To your Worker's URL or custom domain:
+const API = 'https://geo-audit-api.YOUR_DOMAIN.com';
 ```
 
-> **Tip:** Your Cloudflare subdomain is shown at `dash.cloudflare.com → Workers & Pages → Overview`.
+Also update the Worker URL in the `connect-src` directive in `frontend/_headers`.
+
+> **Tip:** The Worker and frontend custom domains are configured in `wrangler.toml` and `wrangler.frontend.toml` under `[[routes]]`.
 
 ---
 
@@ -177,13 +179,13 @@ const API = 'https://audit-api.YOUR_SUBDOMAIN.workers.dev';
 # Deploy the Worker (backend)
 npm run deploy
 
-# Deploy the frontend to Cloudflare Pages
+# Deploy the frontend as Workers static assets
 npm run deploy:pages
 ```
 
-The first `deploy:pages` run will prompt you to create a new Pages project — just accept the defaults.
+The frontend deploys through `wrangler.frontend.toml`. Cloudflare now delivers static assets through Workers, so there is no separate Pages project to create.
 
-Your audit tool is now live at `https://audit-api.YOUR_SUBDOMAIN.workers.dev` (API) and the URL printed by the Pages deploy command (frontend).
+Your audit tool is now live at `https://geo-audit-api.YOUR_DOMAIN.com` (API) and `https://geoscore.YOUR_DOMAIN.com` (frontend). Replace those routes in `wrangler.toml` and `wrangler.frontend.toml` with your own domains.
 
 ---
 

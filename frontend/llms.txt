@@ -48,4 +48,4 @@ GeoScore is completely free. No account, no login, no credit card, no API keys n
 
 ## URL
 
-https://geoscoreapp.pages.dev
+https://geoscore.alanpally.com

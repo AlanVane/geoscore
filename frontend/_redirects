@@ -1,1 +1,2 @@
-/api/* https://audit-api.sprawf.workers.dev/api/:splat 200
+# API requests are sent directly to https://geo-audit-api.alanpally.com by app.js.
+# Workers static assets only allow relative proxy redirects here.
