@@ -7,10 +7,12 @@
 #   3. Run `npm run db:migrate` to apply schema migrations
 # ─────────────────────────────────────────────────────────────────────────────
 
-name = "audit-api"                  # Your Worker name — becomes <name>.<subdomain>.workers.dev
+name = "audit-api"                  # Your Worker name
 main = "src/index.ts"
 compatibility_date = "2025-09-23"
 compatibility_flags = ["nodejs_compat"]
+workers_dev = false
+preview_urls = false
 
 # ── D1 Database ───────────────────────────────────────────────────────────────
 # Create with: wrangler d1 create audit-db
@@ -39,6 +41,12 @@ index_name = "audit-vectors"
 # ── Workers AI ────────────────────────────────────────────────────────────────
 [ai]
 binding = "AI"
+
+# ── Custom domain ─────────────────────────────────────────────────────────────
+# Replace with a hostname from a zone in the same Cloudflare account.
+[[routes]]
+pattern = "geo-audit-api.yourdomain.com"
+custom_domain = true
 
 # ── Scheduled cron jobs ───────────────────────────────────────────────────────
 # 02:00 UTC daily  — clean up budget counters

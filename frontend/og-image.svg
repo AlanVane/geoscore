@@ -98,6 +98,6 @@
   <text x="628" y="585" font-size="12" fill="#475569" text-anchor="middle">✓ 15 audit modules</text>
 
   <!-- URL badge -->
-  <rect x="900" y="558" width="240" height="42" rx="21" fill="url(#blueGrad)"/>
-  <text x="1020" y="584" font-size="16" font-weight="700" fill="white" text-anchor="middle">geoscoreapp.pages.dev</text>
+  <rect x="830" y="558" width="340" height="42" rx="21" fill="url(#blueGrad)"/>
+  <text x="1000" y="584" font-size="14" font-weight="700" fill="white" text-anchor="middle">geoscore.alanpally.com</text>
 </svg>
