@@ -24,7 +24,7 @@ GeoScore is a Cloudflare Workers SEO and AI-visibility audit tool. This repo is 
 | Cron            | `0 2 * * *` and `0 8 * * 1` UTC                     |
 
 - `workers_dev` and preview URLs are disabled.
-- There is no CI workflow. Merge the PR, then deploy manually.
+- CI runs on pull requests and pushes to `main`: `npm ci`, TypeScript, frontend syntax, and both Wrangler dry-runs. It does not deploy; deploy manually after merge.
 - `DEPLOYMENT.md` holds the deployment record, current versions and verification results. Keep it current.
 
 ## Commands
