@@ -26,7 +26,7 @@ GeoScore is a Cloudflare Workers SEO and AI-visibility audit tool. This repo is 
 - `workers_dev` and preview URLs are disabled.
 - CI runs on pull requests and pushes to `main`: `npm ci`, TypeScript, frontend syntax, and both Wrangler dry-runs. On `main`, after checks pass, it deploys changed backend/frontend Workers and runs a smoke test. Manual deploy is still available as a fallback.
 - CI uses `CLOUDFLARE_API_TOKEN` (GitHub secret) and `CLOUDFLARE_ACCOUNT_ID` (GitHub variable).
-- `DEPLOYMENT.md` holds the deployment record, current versions and verification results. Keep it current.
+- `DEPLOYMENT.md` holds the deployment record and verification results. Query Worker versions with `wrangler deployments list`.
 
 ## Commands
 

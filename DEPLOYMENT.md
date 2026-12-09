@@ -24,8 +24,15 @@
 | KV              | AUDIT_KV      | `6e34b1b761754f93b8b7b372e894af8c`              |
 | KV              | BUDGET_KV     | `cf5573e52dd143f899554a7e424a345c`              |
 | Vectorize       | audit-vectors | 768 维 cosine                                   |
-| Backend Worker  | geo-audit-api | 最近版本 `aa421fbc-e0f9-494d-8737-570439b9293b` |
-| Frontend Worker | geoscoreapp   | 最近版本 `56f69b17-ee94-420e-badc-f827e310e51f` |
+| Backend Worker  | geo-audit-api | CI 自动部署                                     |
+| Frontend Worker | geoscoreapp   | CI 自动部署                                     |
+
+Worker 版本由 CI 在 main 上自动部署，不在文档里固定。查询当前版本：
+
+```bash
+npx wrangler deployments list --name geo-audit-api
+npx wrangler deployments list --name geoscoreapp --config wrangler.frontend.toml
+```
 
 D1 migrations 已应用：
 
@@ -67,8 +74,10 @@ CI 在 PR 和 push 到 main 时运行 typecheck、前端语法检查和 Wrangler
 
 - Workflow：`.github/workflows/ci.yml`
 - `CLOUDFLARE_ACCOUNT_ID`：GitHub repository variable，已配置
-- `CLOUDFLARE_API_TOKEN`：GitHub repository secret，需要配置；scope 到本账号和 `alanpally.com`
+- `CLOUDFLARE_API_TOKEN`：GitHub repository secret，已配置；scope 到本账号和 `alanpally.com`
 - 手动触发：`gh workflow run CI --ref main`，或在 Actions 页面点 `Run workflow`
+- main push 只部署变更的后端/前端；只有文档或 workflow 变化时跳过部署
+- 手动触发会部署后端和前端两端
 
 设置可选密钥：
 
@@ -177,3 +186,9 @@ curl -N https://geo-audit-api.alanpally.com/api/audit/example.com
 - `/api/lighthouse?domain=example.com`：score 100，issues 为空
 - CrUX `stripe.com`：`has_data:true`，performance score 85
 - `GROQ_API_KEY` 已删除；`groq` 返回 `GROQ_API_KEY secret not set`，AI 仍正常
+
+2026-12-09 自动部署验证：
+
+- `gh workflow run CI --ref main` 触发 run `48271256641`
+- `checks`、`deploy`、`smoke test` 全部通过
+- 本次后端版本 `b9da9a46-2764-45d8-a2de-8ee7ad6cbe4f`，前端版本 `ced188dd-9fc4-4b12-b78a-ee3a419f933f`
