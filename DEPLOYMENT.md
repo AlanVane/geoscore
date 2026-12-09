@@ -155,3 +155,4 @@ curl -N https://geo-audit-api.alanpally.com/api/audit/example.com
 - `/api/monitor` 返回 `{"mode":"public","enabled":true}`
 - 部署 binding 中没有 `EMAIL`，告警只走 Resend
 - 根域 MX/SPF/DMARC 未变，`send.alanpally.com` 的 Resend CNAME 和 DKIM 记录存在
+- 2026-12-09 使用 Resend CLI 从 `alerts@send.alanpally.com` 发送测试邮件成功
