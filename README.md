@@ -213,46 +213,23 @@ This starts a local Wrangler dev server at `http://127.0.0.1:8787`. The frontend
 
 ### Email alerts (weekly score monitoring)
 
-The tool re-audits subscribed domains weekly and emails when the score changes by 5 points or more. Two providers are supported, selected at deployment time.
+The tool re-audits subscribed domains weekly and emails through Resend when the score changes by 5 points or more.
 
-Cloudflare Email Sending (recommended)
-
-No API key. The sender must use a domain onboarded to Email Sending (`npx wrangler email sending enable example.com`).
-
-Add a binding to `wrangler.toml`:
-
-```toml
-[[send_email]]
-name = "EMAIL"
-```
-
-Set `ALERT_FROM` to an address on that domain, for example `alerts@example.com`. Use the address only; the code adds the `GeoScore` display name.
-
-Recipient rules:
-
-- Workers Paid with a sending domain: any recipient. Use `ALERT_MODE = "public"` for open subscriptions.
-- Workers Free with a sending domain: only verified destination addresses. Use `ALERT_MODE = "fixed"` and list those addresses in `ALERT_EMAILS`. Restrict the binding too:
-
-```toml
-[[send_email]]
-name = "EMAIL"
-allowed_destination_addresses = ["you@example.com", "friend@example.com"]
-```
-
-Resend
-
-Resend still works on any plan. `ALERT_FROM` must be a sender verified in Resend.
+1. Verify a sending domain in [Resend](https://resend.com/domains).
+2. Store the API key as a Worker secret:
 
 ```bash
 npx wrangler secret put RESEND_API_KEY
 ```
 
-Set `EMAIL_PROVIDER = "resend"` when both a `send_email` binding and `RESEND_API_KEY` are present. If only one is configured, it is selected automatically.
+3. Set `ALERT_FROM` in `wrangler.toml` to an address on that domain, for example `alerts@example.com`. Use the address only; the code adds the `GeoScore` display name.
+
+If Cloudflare Email Routing handles inbound mail for your root domain, verify a dedicated subdomain in Resend (for example `send.example.com`) and send from `alerts@send.example.com`. Resend's MX, SPF and DKIM records then stay on that subdomain. Do not copy Resend's MX records to the root domain; that replaces the Email Routing MX records and breaks inbound mail. Sending from the subdomain also keeps DMARC alignment intact because Resend signs with the subdomain.
 
 `ALERT_MODE` controls who receives alerts:
 
-- `public`: the `/api/monitor` form accepts any email (Paid Cloudflare or Resend).
-- `fixed`: the form subscribes every address in `ALERT_EMAILS` for the requested domain (Cloudflare Free, or a private deployment).
+- `public`: the `/api/monitor` form accepts any email.
+- `fixed`: the form subscribes every address in `ALERT_EMAILS` for the requested domain. Use this for a private deployment or when you do not want open subscriptions.
 
 ### SearXNG (fallback search)
 
@@ -273,10 +250,9 @@ Leave it empty to skip (keyword module uses Workers AI fallback instead).
 | `NOMINATIM_USER_AGENT` | Yes | Your app name + contact email for OpenStreetMap geocoding API |
 | `SEARXNG_URL` | No | URL of a SearXNG search instance |
 | `DAILY_BROWSER_BUDGET_SECONDS` | No | Max seconds/day for browser-based checks (default: 540) |
-| `EMAIL_PROVIDER` | No | `auto` (default), `cloudflare`, or `resend` |
 | `ALERT_MODE` | No | `public` or `fixed` (fixed uses `ALERT_EMAILS`) |
 | `ALERT_EMAILS` | No | Comma-separated recipients for `fixed` mode |
-| `ALERT_FROM` | No | Sender address; required for Cloudflare Email Sending, defaults to the Resend sender |
+| `ALERT_FROM` | No | Sender address on a Resend-verified domain; alerts stay disabled without it |
 | `RESEND_API_KEY` | No | Resend API key for weekly monitoring alert emails |
 
 ---

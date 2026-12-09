@@ -516,7 +516,6 @@ async function handleCompare(domains: string[], env: Env, lang: string): Promise
 
 // ── /api/monitor ─────────────────────────────────────────────────────────────
 type AlertMode = 'public' | 'fixed';
-type EmailProvider = 'cloudflare' | 'resend';
 
 function alertMode(env: Env): AlertMode {
   return env.ALERT_MODE === 'fixed' ? 'fixed' : 'public';
@@ -534,18 +533,14 @@ function alertFrom(env: Env): string {
   return (env.ALERT_FROM ?? '').trim();
 }
 
-function emailProvider(env: Env): EmailProvider | null {
-  if (env.EMAIL_PROVIDER === 'cloudflare') return env.EMAIL && alertFrom(env) ? 'cloudflare' : null;
-  if (env.EMAIL_PROVIDER === 'resend') return env.RESEND_API_KEY ? 'resend' : null;
-  if (env.EMAIL && alertFrom(env)) return 'cloudflare';
-  if (env.RESEND_API_KEY) return 'resend';
-  return null;
+function alertsEnabled(env: Env): boolean {
+  return Boolean(env.RESEND_API_KEY && alertFrom(env));
 }
 
 function handleMonitorInfo(env: Env): Response {
   return new Response(JSON.stringify({
     mode: alertMode(env),
-    enabled: emailProvider(env) !== null,
+    enabled: alertsEnabled(env),
   }), { headers: { 'Content-Type': 'application/json', ...CORS_HEADERS } });
 }
 
@@ -605,7 +600,7 @@ async function handleMonitor(req: Request, env: Env, lang: Lang = 'en'): Promise
 // ── Monitoring cron job ───────────────────────────────────────────────────────
 async function runMonitoringAlerts(env: Env): Promise<void> {
   try {
-    const provider = emailProvider(env);
+    const canSend = alertsEnabled(env);
     const mode = alertMode(env);
     const fixedRecipients = new Set(alertEmails(env));
     if (mode === 'fixed' && fixedRecipients.size === 0) return;
@@ -643,8 +638,8 @@ async function runMonitoringAlerts(env: Env): Promise<void> {
         const newScore = rawSeo;
         const delta = newScore - row.last_overall;
 
-        if (Math.abs(delta) >= 5 && provider) {
-          await sendAlertEmail(env, provider, row.email, row.domain, row.last_overall, newScore, delta, normaliseLang(row.lang));
+        if (Math.abs(delta) >= 5 && canSend) {
+          await sendAlertEmail(env, row.email, row.domain, row.last_overall, newScore, delta, normaliseLang(row.lang));
         }
 
         await env.DB.prepare(
@@ -657,7 +652,6 @@ async function runMonitoringAlerts(env: Env): Promise<void> {
 
 async function sendAlertEmail(
   env: Env,
-  provider: EmailProvider,
   to: string,
   domain: string,
   oldScore: number,
@@ -698,20 +692,8 @@ async function sendAlertEmail(
     pick(lang, `View full audit: ${auditUrl}`, `查看完整审计：${auditUrl}`),
   ].join('\n');
 
-  if (provider === 'cloudflare') {
-    const from = alertFrom(env);
-    if (!from || !env.EMAIL) return;
-    await env.EMAIL.send({
-      to,
-      from: { email: from, name: 'GeoScore' },
-      subject,
-      html,
-      text,
-    });
-    return;
-  }
-
-  const from = alertFrom(env) || 'alerts@geoscoreapp.pages.dev';
+  const from = alertFrom(env);
+  if (!from) return;
   await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: {
