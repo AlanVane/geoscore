@@ -24,7 +24,7 @@
 | KV              | AUDIT_KV      | `6e34b1b761754f93b8b7b372e894af8c`              |
 | KV              | BUDGET_KV     | `cf5573e52dd143f899554a7e424a345c`              |
 | Vectorize       | audit-vectors | 768 维 cosine                                   |
-| Backend Worker  | geo-audit-api | 最近版本 `c5f1016e-79ae-44c2-9079-3e5286300558` |
+| Backend Worker  | geo-audit-api | 最近版本 `6c3ff471-11aa-4fa5-a210-bab04efb2a18` |
 | Frontend Worker | geoscoreapp   | 最近版本 `7467452e-1ace-4e38-b84e-0692927c5aab` |
 
 D1 migrations 已应用：
@@ -147,3 +147,11 @@ curl -N https://geo-audit-api.alanpally.com/api/audit/example.com
 - `/api/stats` 正常返回
 - `/api/audit/example.com` 正常推送 SSE progress 事件
 - 部署输出只包含自定义域名，workers.dev 已关闭
+
+2026-12-09 Resend 切换验证：
+
+- `RESEND_API_KEY` 已设置为 Worker secret
+- 当前版本 `6c3ff471-11aa-4fa5-a210-bab04efb2a18` 已 100% 上线
+- `/api/monitor` 返回 `{"mode":"public","enabled":true}`
+- 部署 binding 中没有 `EMAIL`，告警只走 Resend
+- 根域 MX/SPF/DMARC 未变，`send.alanpally.com` 的 Resend CNAME 和 DKIM 记录存在
