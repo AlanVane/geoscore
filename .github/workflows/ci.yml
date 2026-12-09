@@ -4,13 +4,14 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   checks:
@@ -27,3 +28,61 @@ jobs:
       - run: node --check frontend/app.js
       - run: npx wrangler deploy --dry-run
       - run: npx wrangler deploy --config wrangler.frontend.toml --dry-run
+
+  deploy:
+    needs: checks
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - id: changed
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "backend=true" >> "$GITHUB_OUTPUT"
+            echo "frontend=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          base="${{ github.event.before }}"
+          if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ]; then
+            base="HEAD^"
+          fi
+          if git diff --quiet "$base" HEAD -- src wrangler.toml package.json package-lock.json; then
+            echo "backend=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "backend=true" >> "$GITHUB_OUTPUT"
+          fi
+          if git diff --quiet "$base" HEAD -- frontend wrangler.frontend.toml; then
+            echo "frontend=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "frontend=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Deploy backend
+        if: steps.changed.outputs.backend == 'true'
+        run: npx wrangler deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Deploy frontend
+        if: steps.changed.outputs.frontend == 'true'
+        run: npx wrangler deploy --config wrangler.frontend.toml
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Smoke test
+        if: steps.changed.outputs.backend == 'true' || steps.changed.outputs.frontend == 'true'
+        run: |
+          curl -fsS --retry 5 --retry-delay 3 https://geo-audit-api.alanpally.com/api/health
+          curl -fsS --retry 5 --retry-delay 3 https://geo-audit-api.alanpally.com/api/monitor | jq -e '.enabled == true' > /dev/null
+          curl -fsS --retry 5 --retry-delay 3 https://geoscore.alanpally.com/ -o /dev/null
+          curl -fsS --retry 5 --retry-delay 3 https://geoscore.alanpally.com/tools -o /dev/null
