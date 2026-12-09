@@ -22,6 +22,8 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Headers': 'Content-Type',
 };
 
+const APP_URL = 'https://geoscore.alanpally.com';
+
 export default {
   async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(req.url);
@@ -660,7 +662,7 @@ async function sendAlertEmail(
   lang: Lang = 'en',
 ): Promise<void> {
   const direction = delta > 0 ? pick(lang, '📈 improved', '📈 提升') : pick(lang, '📉 dropped', '📉 下降');
-  const auditUrl  = `https://geoscoreapp.pages.dev/?d=${domain}${lang === 'zh' ? '&lang=zh' : ''}`;
+  const auditUrl  = `${APP_URL}/?d=${domain}${lang === 'zh' ? '&lang=zh' : ''}`;
   const subject = pick(
     lang,
     `${domain} SEO score ${direction} by ${Math.abs(delta)} points`,
@@ -751,12 +753,11 @@ async function runWeeklyLearning(env: Env): Promise<void> {
 // ── /embed.js ─────────────────────────────────────────────────────────────────
 function handleEmbedScript(url: URL): Response {
   const domain = url.searchParams.get('domain') ?? '';
-  const auditUrl = `https://geoscoreapp.pages.dev/?d=${encodeURIComponent(domain)}`;
 
   const script = `(function(){
   var d = document.currentScript.getAttribute('data-domain') || ${JSON.stringify(domain)};
   var el = document.createElement('a');
-  el.href = 'https://geoscoreapp.pages.dev/?d=' + encodeURIComponent(d);
+  el.href = ${JSON.stringify(APP_URL + '/')} + '?d=' + encodeURIComponent(d);
   el.target = '_blank';
   el.rel = 'noopener';
   el.style.cssText = 'display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:6px 12px;text-decoration:none;font-family:Inter,system-ui,sans-serif;font-size:12px;color:#334155;box-shadow:0 1px 3px rgba(0,0,0,0.08)';
