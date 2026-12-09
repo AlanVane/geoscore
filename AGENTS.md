@@ -4,7 +4,7 @@ GeoScore is a Cloudflare Workers SEO and AI-visibility audit tool. This repo is 
 
 ## Stack
 
-- Backend: Cloudflare Workers, TypeScript, D1, KV, Vectorize, Workers AI.
+- Backend: Cloudflare Workers, TypeScript, D1, KV, Vectorize, Workers AI (`@cf/meta/llama-3.3-70b-instruct-fp8-fast`).
 - Frontend: Workers static assets, plain HTML/CSS/JS, no build step.
 - Package manager: npm. Use `package-lock.json`; do not introduce pnpm or yarn.
 - Compatibility date: `2026-12-09` in `wrangler.toml` and `wrangler.frontend.toml`.
@@ -61,6 +61,8 @@ Set with `npx wrangler secret put <NAME>`. Missing keys degrade features but do 
 | `OPENPAGERANK_KEY`  | Authority score includes Open PageRank            | PageRank signal is omitted        |
 | `GROQ_API_KEY`      | LLM fallback when Workers AI is unavailable       | Workers AI is the only LLM path   |
 
+Current deployment: `PAGESPEED_API_KEY` and `GOOGLE_API_KEY` are set. `OPENPAGERANK_KEY` is not set because free keys are bound to one IP. `GROQ_API_KEY` is not set because Groq returns 403 from the current China egress.
+
 ## Conventions
 
 - Use semantic commit messages.
@@ -80,6 +82,8 @@ Set with `npx wrangler secret put <NAME>`. Missing keys degrade features but do 
 - Renaming a Worker is not a `wrangler` command. Use the Workers API or the dashboard.
 - The backend and frontend have separate Wrangler configs and separate deploys.
 - The alert email and `/embed.js` links depend on `APP_URL`; update it if the frontend domain changes.
+- Workers AI returns OpenAI-format responses. Use `aiText()` from `src/lib/llm.ts` instead of reading `.response` directly.
+- `chat`, `fix`, `schema-gen` and `llms-gen` return one `{response}` SSE event, not token-by-token streaming.
 
 ## Self-update
 
