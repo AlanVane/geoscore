@@ -63,6 +63,16 @@ Each audit module runs in parallel. Results stream back to the browser via **Ser
 
 ---
 
+## Languages
+
+The UI ships in English and Simplified Chinese. It follows the browser language by default, the nav switcher changes it live, and the choice is stored in `localStorage`. Add `?lang=zh` or `?lang=en` to a URL to force a language.
+
+Frontend labels are translated by `frontend/i18n.js`. The Worker accepts the same `lang` parameter on audit, chat, fix, llms.txt, SERP, schema, GEO probe and comparison requests, and returns checks, issues, recommendations, security notes, AI copy and monitor emails in the selected language. Audit cache keys include the language, so switching languages never reuses a report written in the other language.
+
+To add another language, extend the frontend `ZH` dictionary and `PATTERNS` list, plus the backend `src/lib/zh.ts`, `src/lib/zh-backend.ts` and language directives in `src/lib/i18n.ts`.
+
+---
+
 ## Fork & Deploy in ~10 minutes
 
 ### Prerequisites
@@ -278,6 +288,7 @@ geoscore/
 ├── frontend/               # Static site (Cloudflare Pages)
 │   ├── index.html          # Single-page app shell
 │   ├── app.js              # All UI logic (~3 700 lines)
+│   ├── i18n.js             # English → Chinese UI translation layer
 │   ├── print.css           # Print stylesheet
 │   ├── _headers            # Cloudflare Pages HTTP headers
 │   └── _redirects          # Cloudflare Pages redirects
@@ -288,10 +299,13 @@ geoscore/
 │   │   ├── bot-detection.ts  # WAF/CAPTCHA page detection
 │   │   ├── cache.ts          # KV audit caching
 │   │   ├── http.ts           # Fetch with timeout helper
+│   │   ├── i18n.ts           # English/Chinese helpers, cache-safe localisation
 │   │   ├── llm.ts            # Workers AI wrapper
 │   │   ├── rate-limit.ts     # Per-IP rate limiting via KV
 │   │   ├── sse.ts            # Server-Sent Events helpers
-│   │   └── types.ts          # Shared TypeScript types (Env, etc.)
+│   │   ├── types.ts          # Shared TypeScript types (Env, etc.)
+│   │   ├── zh.ts             # Shared UI dictionary
+│   │   └── zh-backend.ts     # Worker-side report dictionary
 │   │
 │   ├── modules/            # One file per audit module
 │   │   ├── accessibility.ts

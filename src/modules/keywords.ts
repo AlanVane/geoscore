@@ -1,5 +1,6 @@
 import type { Env } from '../lib/types';
 import { callLlm } from '../lib/llm';
+import { type Lang, langDirective } from '../lib/i18n';
 import { detectVertical, detectLocation, guessVerticalFromDomain, detectVerticalFromSchema } from './geo_predicted';
 import { isBotChallengePage } from '../lib/bot-detection';
 
@@ -45,6 +46,7 @@ export async function runKeywords(
   sharedHtml: string,
   verticalOverride?: string | null,
   locationOverride?: string | null,
+  lang: Lang = 'en',
 ): Promise<KeywordResult> {
   // Build pageContent from shared html — no additional fetch needed
   let pageContent = '';
@@ -97,7 +99,7 @@ export async function runKeywords(
 
   // AI-powered: get context-aware seeds + keyword suggestions in ONE LLM call.
   // Seeds reflect what the site actually does → far better autocomplete results than bigrams.
-  const aiInsights = await generateAiKeywordInsights(domain, vertical, locationStr, pageContent, env);
+  const aiInsights = await generateAiKeywordInsights(domain, vertical, locationStr, pageContent, env, lang);
   const aiSeedsAvailable = aiInsights.seeds.length >= 2;
 
   // Use AI seeds when valid; fall back to bigram extraction for bot-blocked/sparse pages
@@ -318,6 +320,7 @@ async function generateAiKeywordInsights(
   location: string,
   pageContent: string,
   env: Env,
+  lang: Lang = 'en',
 ): Promise<AiKeywordInsights> {
   const empty: AiKeywordInsights = { seeds: [], keywords: [] };
   try {
@@ -327,7 +330,7 @@ async function generateAiKeywordInsights(
     const text = await callLlm([
       {
         role: 'system',
-        content: 'You are a keyword research expert. Output ONLY valid JSON — no markdown, no explanation.',
+        content: 'You are a keyword research expert. Output ONLY valid JSON — no markdown, no explanation.' + langDirective(lang),
       },
       {
         role: 'user',

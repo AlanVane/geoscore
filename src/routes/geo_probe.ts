@@ -1,5 +1,6 @@
 import type { Env } from '../lib/types';
 import { fetchWithTimeout } from '../lib/http';
+import { type Lang, translateText } from '../lib/i18n';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -25,7 +26,7 @@ interface DdgResponse {
   RelatedTopics?: Array<{ Text?: string; FirstURL?: string }>;
 }
 
-export async function handleGeoProbe(req: Request, env: Env): Promise<Response> {
+export async function handleGeoProbe(req: Request, env: Env, lang: Lang = 'en'): Promise<Response> {
   if (req.method === 'OPTIONS') {
     return new Response(null, { status: 204, headers: CORS });
   }
@@ -153,7 +154,7 @@ export async function handleGeoProbe(req: Request, env: Env): Promise<Response> 
   }
 
   return new Response(
-    JSON.stringify({ domain, business_name: businessName, has_knowledge_panel, knowledge_summary, knowledge_source, infobox_fields, entity_type, visibility_score, signals }),
+    JSON.stringify({ domain, business_name: businessName, has_knowledge_panel, knowledge_summary, knowledge_source, infobox_fields, entity_type, visibility_score, signals: signals.map(s => translateText(s, lang)) }),
     { headers: { 'Content-Type': 'application/json', ...CORS } }
   );
 }

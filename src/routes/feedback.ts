@@ -65,7 +65,10 @@ export async function handleFeedback(req: Request, env: Env): Promise<Response> 
       }
 
       // 4. Clear the audit cache so next visit gets fresh results with the override applied
-      await env.AUDIT_KV.delete(cacheKey(domain));
+      await Promise.all([
+        env.AUDIT_KV.delete(cacheKey(domain, 'en')),
+        env.AUDIT_KV.delete(cacheKey(domain, 'zh')),
+      ]);
     }
 
     // 5. Update accuracy_metrics

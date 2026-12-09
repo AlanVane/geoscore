@@ -13,6 +13,9 @@
 /app.js
   Cache-Control: no-cache, no-store, must-revalidate
 
+/i18n.js
+  Cache-Control: no-cache, no-store, must-revalidate
+
 /tools.js
   Cache-Control: no-cache, no-store, must-revalidate
 

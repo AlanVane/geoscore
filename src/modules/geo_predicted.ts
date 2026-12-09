@@ -1,5 +1,6 @@
 import type { Env } from '../lib/types';
 import { callLlm } from '../lib/llm';
+import { type Lang, langDirective, pick } from '../lib/i18n';
 import { CITATION_PREDICTOR_SYSTEM, buildCitationPrompt } from '../prompts';
 import { isBotChallengePage } from '../lib/bot-detection';
 
@@ -302,9 +303,10 @@ async function callModel(
   pageContent: string,
   env: Env,
   authorityCtx = '',
+  lang: Lang = 'en',
 ): Promise<QueryPrediction | null> {
   const text = await callLlm([
-    { role: 'system', content: CITATION_PREDICTOR_SYSTEM },
+    { role: 'system', content: CITATION_PREDICTOR_SYSTEM + langDirective(lang) },
     { role: 'user', content: buildCitationPrompt(query, pageContent, authorityCtx) },
   ], 256, env);
 
@@ -323,7 +325,7 @@ async function callModel(
   };
 }
 
-function heuristicScore(query: string, pageContent: string): QueryPrediction {
+function heuristicScore(query: string, pageContent: string, lang: Lang = 'en'): QueryPrediction {
   const lower = pageContent.toLowerCase();
   const queryWords = query.toLowerCase().split(/\s+/).filter(w => w.length > 3);
   const termMatches = queryWords.filter(t => lower.includes(t)).length;
@@ -340,7 +342,11 @@ function heuristicScore(query: string, pageContent: string): QueryPrediction {
     query,
     cited: false,
     confidence,
-    reasoning: `AI unavailable — heuristic: ${termMatches}/${queryWords.length} query terms matched; ${confidence >= 0.1 ? 'structured signals present' : 'few signals found'}`,
+    reasoning: pick(
+      lang,
+      `AI unavailable — heuristic: ${termMatches}/${queryWords.length} query terms matched; ${confidence >= 0.1 ? 'structured signals present' : 'few signals found'}`,
+      `AI 不可用 —— 启发式：匹配 ${termMatches}/${queryWords.length} 个查询词；${confidence >= 0.1 ? '存在结构化信号' : '信号较少'}`,
+    ),
   };
 }
 
@@ -458,6 +464,7 @@ async function generateAiGeoQueries(
   location: string,
   pageContent: string,
   env: Env,
+  lang: Lang = 'en',
 ): Promise<string[]> {
   try {
     const locStr = (location && location !== 'your area') ? ` (city: ${location})` : '';
@@ -465,7 +472,7 @@ async function generateAiGeoQueries(
     const text = await callLlm([
       {
         role: 'system',
-        content: 'You are an SEO expert. Output ONLY a JSON array. No markdown, no explanation.',
+        content: 'You are an SEO expert. Output ONLY a JSON array. No markdown, no explanation.' + langDirective(lang),
       },
       {
         role: 'user',
@@ -492,6 +499,7 @@ export async function runGeoPredicted(
   sharedHtml: string,
   verticalOverride?: string | null,
   locationOverride?: string | null,
+  lang: Lang = 'en',
 ): Promise<GeoPredictedResult> {
   let pageContent = '';
   if (sharedHtml) {
@@ -559,7 +567,7 @@ export async function runGeoPredicted(
   let queries: string[] = [];
   let aiQueriesGenerated = false;
   if (pageContent.length > 20) {
-    queries = await generateAiGeoQueries(vertical, location, pageContent, env);
+    queries = await generateAiGeoQueries(vertical, location, pageContent, env, lang);
     aiQueriesGenerated = queries.length > 0;
   }
   // Fill remaining slots from templates (strip {location} when location is unknown)
@@ -606,13 +614,13 @@ export async function runGeoPredicted(
     let prediction: QueryPrediction | null = null;
 
     try {
-      prediction = await callModel(query, pageContent, env, authorityCtx);
+      prediction = await callModel(query, pageContent, env, authorityCtx, lang);
     } catch {
       prediction = null;
     }
 
     // Heuristic if AI unavailable
-    predictions.push(prediction ?? heuristicScore(query, pageContent));
+    predictions.push(prediction ?? heuristicScore(query, pageContent, lang));
   }
 
   const citedCount = predictions.filter((p) => p.cited).length;
