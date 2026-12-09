@@ -61,6 +61,8 @@ npm run deploy:pages  # 前端 Workers 静态资源
 npm run db:migrate    # 远程 D1 migrations
 ```
 
+CI 在 PR 和 push 到 main 时运行 typecheck、前端语法检查和 Wrangler dry-run，不会自动部署。合并后仍需手动执行上面的部署命令。
+
 设置可选密钥：
 
 ```bash
