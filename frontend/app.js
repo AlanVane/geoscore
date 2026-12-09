@@ -1170,7 +1170,7 @@ Add links to your active profiles in the site footer:
 \`\`\`html
 <footer>
   <!-- Add whichever platforms you're active on -->
-  <a href="https://twitter.com/yourbrand" rel="noopener">Twitter/X</a>
+  <a href="https://twitter.com/yourbrand" rel="noopener">X / Twitter</a>
   <a href="https://www.linkedin.com/company/yourbrand" rel="noopener">LinkedIn</a>
   <a href="https://www.facebook.com/yourbrand" rel="noopener">Facebook</a>
 </footer>
@@ -4548,7 +4548,7 @@ function renderComputedSections(data) {
     // technical_seo's page_meta.social_profiles (URL strings only, now removed)
     const profiles = offPageData?.social_profiles ?? [];
     const profileChips = profiles.map(s =>
-      `<a href="${esc(s.url)}" target="_blank" rel="noopener" class="text-[10px] bg-slate-100 hover:bg-slate-200 text-slate-700 px-2 py-1 rounded-full font-medium transition-colors">${esc(s.platform)} <span class="opacity-60">${esc(s.handle)}</span></a>`
+      `<a href="${esc(s.url)}" target="_blank" rel="noopener" class="text-[10px] bg-slate-100 hover:bg-slate-200 text-slate-700 px-2 py-1 rounded-full font-medium transition-colors">${esc(s.platform === 'Twitter / X' ? 'X / Twitter' : s.platform)} <span class="opacity-60">${esc(s.handle)}</span></a>`
     ).join('');
 
     // lang badge
@@ -4563,7 +4563,7 @@ function renderComputedSections(data) {
       </div>
       <div class="flex gap-3 flex-wrap mb-3">
         <div class="flex-1 min-w-52 max-w-xs">
-          <div class="text-[10px] text-slate-400 mb-1.5 font-medium">𝕏 Twitter / X Card</div>
+          <div class="text-[10px] text-slate-400 mb-1.5 font-medium">X / Twitter Card</div>
           <div class="border border-slate-200 rounded-xl overflow-hidden bg-white">
             ${imgTag(36, ogImageUrl)}
             <div class="p-3">
@@ -4588,7 +4588,7 @@ function renderComputedSections(data) {
         <div class="text-[10px] font-semibold text-slate-500 uppercase tracking-wide mb-1.5">Open Graph completeness</div>
         <div class="text-xs space-y-0">${ogAuditRows}</div>
       </div>
-      ${profiles.length ? `<div class="mb-2"><div class="text-[10px] font-semibold text-slate-500 uppercase tracking-wide mb-1.5">Social profiles found</div><div class="flex flex-wrap gap-1.5">${profileChips}</div></div>` : '<div class="text-xs text-amber-600 mb-2">⚠ No social profile links detected — add links to your LinkedIn, Twitter/X, Facebook, etc.</div>'}
+      ${profiles.length ? `<div class="mb-2"><div class="text-[10px] font-semibold text-slate-500 uppercase tracking-wide mb-1.5">Social profiles found</div><div class="flex flex-wrap gap-1.5">${profileChips}</div></div>` : '<div class="text-xs text-amber-600 mb-2">⚠ No social profile links detected — add links to your LinkedIn, X / Twitter, Facebook, etc.</div>'}
       ${(pm.article_published_time || pm.article_modified_time || pm.article_author) ? `
       <div class="border border-slate-100 rounded-lg p-3 bg-slate-50 mb-2">
         <div class="text-[10px] font-semibold text-slate-500 uppercase tracking-wide mb-1.5">Article metadata</div>
