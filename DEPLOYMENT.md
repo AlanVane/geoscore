@@ -76,14 +76,18 @@ npx wrangler secret put OPENPAGERANK_KEY
 发送域名使用独立子域 `send.alanpally.com`，与根域 `alanpally.com` 的收信完全分开：
 
 - 根域 `alanpally.com` 的 MX 保持 `route1/2/3.mx.cloudflare.net`，由 Cloudflare Email Routing 收信。
-- Resend 只验证 `send.alanpally.com`。在该子域添加 Resend 提供的 MX、SPF TXT 和 DKIM TXT。
+- Resend 只验证 `send.alanpally.com`。2026-12-09 通过 Resend 的 Cloudflare 自动配置只写入了 3 条子域记录：
+  - CNAME `rsend.send.alanpally.com` -> `rsend.forge.rmta.net`
+  - CNAME `send.send.alanpally.com` -> `send.forge.rmta.net`
+  - TXT `resend._domainkey.send.alanpally.com`（DKIM）
+- 配置前后根域 MX、SPF、DMARC 完全一致，没有被覆盖。
 - 不要把 Resend 的 MX 记录加到根域，否则会覆盖 Email Routing 的 MX，根域收信会中断。
 - 不要修改根域的 SPF（`include:_spf.mx.cloudflare.net`）和 DMARC（`p=reject`）。Resend 用子域 DKIM 对齐，不需要动根域记录。
 
 配置步骤：
 
 1. 在 Resend 添加域名 `send.alanpally.com`。
-2. 把 Resend 给出的记录加到 Cloudflare DNS 的 `send.alanpally.com` 子域。使用 Cloudflare 自动配置时确认只写入子域。
+2. 使用 Resend 的 Cloudflare 自动配置，只写入 `send.alanpally.com` 子域记录。
 3. 设置 Worker secret：
 
 ```bash

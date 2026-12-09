@@ -224,7 +224,7 @@ npx wrangler secret put RESEND_API_KEY
 
 3. Set `ALERT_FROM` in `wrangler.toml` to an address on that domain, for example `alerts@example.com`. Use the address only; the code adds the `GeoScore` display name.
 
-If Cloudflare Email Routing handles inbound mail for your root domain, verify a dedicated subdomain in Resend (for example `send.example.com`) and send from `alerts@send.example.com`. Resend's MX, SPF and DKIM records then stay on that subdomain. Do not copy Resend's MX records to the root domain; that replaces the Email Routing MX records and breaks inbound mail. Sending from the subdomain also keeps DMARC alignment intact because Resend signs with the subdomain.
+If Cloudflare Email Routing handles inbound mail for your root domain, verify a dedicated subdomain in Resend (for example `send.example.com`) and send from `alerts@send.example.com`. Resend's DNS records then stay on that subdomain. Do not copy any Resend MX records to the root domain; that replaces the Email Routing MX records and breaks inbound mail. Sending from the subdomain also keeps DMARC alignment intact because Resend signs with the subdomain.
 
 `ALERT_MODE` controls who receives alerts:
 
