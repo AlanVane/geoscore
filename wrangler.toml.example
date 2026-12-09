@@ -9,7 +9,7 @@
 
 name = "audit-api"                  # Your Worker name
 main = "src/index.ts"
-compatibility_date = "2025-09-23"
+compatibility_date = "2026-12-09"
 compatibility_flags = ["nodejs_compat"]
 workers_dev = false
 preview_urls = false
@@ -68,9 +68,6 @@ crons = ["0 2 * * *", "0 8 * * 1"]
 # Nominatim (OpenStreetMap geocoding) requires a user-agent string.
 # Format: "AppName/Version (contact@yourdomain.com)"
 NOMINATIM_USER_AGENT = "YourAppName/1.0 (contact@yourdomain.com)"
-
-# Optional: URL of a SearXNG instance for fallback search (leave empty to skip)
-SEARXNG_URL = ""
 
 # Daily browser (Puppeteer) budget in seconds. 540 = 9 minutes.
 DAILY_BROWSER_BUDGET_SECONDS = "540"

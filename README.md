@@ -231,16 +231,6 @@ If Cloudflare Email Routing handles inbound mail for your root domain, verify a 
 - `public`: the `/api/monitor` form accepts any email.
 - `fixed`: the form subscribes every address in `ALERT_EMAILS` for the requested domain. Use this for a private deployment or when you do not want open subscriptions.
 
-### SearXNG (fallback search)
-
-For keyword research, the tool optionally calls a [SearXNG](https://searxng.org/) instance. Set the URL in `wrangler.toml`:
-
-```toml
-SEARXNG_URL = "https://your-searxng-instance.com"
-```
-
-Leave it empty to skip (keyword module uses Workers AI fallback instead).
-
 ---
 
 ## Environment variables reference
@@ -248,7 +238,6 @@ Leave it empty to skip (keyword module uses Workers AI fallback instead).
 | Variable | Required | Description |
 |---|---|---|
 | `NOMINATIM_USER_AGENT` | Yes | Your app name + contact email for OpenStreetMap geocoding API |
-| `SEARXNG_URL` | No | URL of a SearXNG search instance |
 | `DAILY_BROWSER_BUDGET_SECONDS` | No | Max seconds/day for browser-based checks (default: 540) |
 | `ALERT_MODE` | No | `public` or `fixed` (fixed uses `ALERT_EMAILS`) |
 | `ALERT_EMAILS` | No | Comma-separated recipients for `fixed` mode |

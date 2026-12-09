@@ -25,7 +25,7 @@
 | KV              | BUDGET_KV     | `cf5573e52dd143f899554a7e424a345c`              |
 | Vectorize       | audit-vectors | 768 维 cosine                                   |
 | Backend Worker  | geo-audit-api | 最近版本 `6c3ff471-11aa-4fa5-a210-bab04efb2a18` |
-| Frontend Worker | geoscoreapp   | 最近版本 `7467452e-1ace-4e38-b84e-0692927c5aab` |
+| Frontend Worker | geoscoreapp   | 最近版本 `29eab0cc-ec93-41dd-9609-d88117e3e3f8` |
 
 D1 migrations 已应用：
 
@@ -48,7 +48,7 @@ Cron triggers：
 - `ALERT_FROM = "alerts@send.alanpally.com"`
 - `ALERT_MODE = "public"`
 - 告警邮件只走 Resend，没有 `[[send_email]]` binding
-- `RESEND_API_KEY` 需要配置为 Worker secret；未配置时 `/api/monitor` 返回 `enabled:false`
+- `RESEND_API_KEY` 已配置为 Worker secret；未配置时 `/api/monitor` 返回 `enabled:false`
 
 ## 部署命令
 
@@ -119,14 +119,7 @@ ALERT_EMAILS = "you@example.com,friend@example.com"
 | `PAGESPEED_API_KEY`  | Lighthouse                 | `/api/lighthouse` 返回 503              |
 | `GOOGLE_API_KEY`     | CrUX 真实用户数据          | CrUX 模块提示缺少 key                   |
 | `OPENPAGERANK_KEY`   | Authority 的 PageRank 信号 | 该信号缺失                              |
-| `PERPLEXITY_API_KEY` | 代码未实际调用             | 配了也不会生效                          |
 | `RESEND_API_KEY`     | 告警邮件发信（Resend）     | `/api/monitor` 显示 `enabled:false`，不发信 |
-
-### 已知遗留
-
-- `SEARXNG_URL` 仍在 README 和配置里，但代码没有调用。
-- `PERPLEXITY_API_KEY` 只在 `Env` 类型里声明，没有实际使用。
-- `compatibility_date` 仍是 `2025-09-23`，可按需更新。
 
 ## 验证
 
