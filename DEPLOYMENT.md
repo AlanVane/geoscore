@@ -61,7 +61,14 @@ npm run deploy:pages  # 前端 Workers 静态资源
 npm run db:migrate    # 远程 D1 migrations
 ```
 
-CI 在 PR 和 push 到 main 时运行 typecheck、前端语法检查和 Wrangler dry-run，不会自动部署。合并后仍需手动执行上面的部署命令。
+CI 在 PR 和 push 到 main 时运行 typecheck、前端语法检查和 Wrangler dry-run。main 上检查通过后，会自动部署变更的后端/前端并执行 smoke test。仍可手动执行上面的命令作为回退。
+
+### CI 自动部署
+
+- Workflow：`.github/workflows/ci.yml`
+- `CLOUDFLARE_ACCOUNT_ID`：GitHub repository variable，已配置
+- `CLOUDFLARE_API_TOKEN`：GitHub repository secret，需要配置；scope 到本账号和 `alanpally.com`
+- 手动触发：`gh workflow run CI --ref main`，或在 Actions 页面点 `Run workflow`
 
 设置可选密钥：
 
