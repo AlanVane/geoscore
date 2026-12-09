@@ -29,16 +29,9 @@ binding = "AI"
 pattern = "geo-audit-api.alanpally.com"
 custom_domain = true
 
-# Email alerts: Resend only. ALERT_FROM must be a sender on a Resend-verified
-# subdomain (send.alanpally.com). Resend's MX/SPF/DKIM records stay on that
-# subdomain, so Cloudflare Email Routing keeps the root domain's MX records.
-# Set the API key with: wrangler secret put RESEND_API_KEY
-
 [triggers]
 crons = ["0 2 * * *", "0 8 * * 1"]
 
 [vars]
 NOMINATIM_USER_AGENT = "GeoAuditTool/1.0 (tech@alanpally.com)"
 DAILY_BROWSER_BUDGET_SECONDS = "540"
-ALERT_FROM = "alerts@send.alanpally.com"
-ALERT_MODE = "public"

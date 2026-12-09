@@ -23,6 +23,7 @@ const CORS_HEADERS = {
 };
 
 const APP_URL = 'https://geoscore.alanpally.com';
+const DEFAULT_ALERT_FROM = 'alerts@send.alanpally.com';
 
 export default {
   async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
@@ -532,7 +533,7 @@ function alertEmails(env: Env): string[] {
 }
 
 function alertFrom(env: Env): string {
-  return (env.ALERT_FROM ?? '').trim();
+  return (env.ALERT_FROM ?? DEFAULT_ALERT_FROM).trim();
 }
 
 function alertsEnabled(env: Env): boolean {
