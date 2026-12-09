@@ -24,7 +24,7 @@
 | KV              | AUDIT_KV      | `6e34b1b761754f93b8b7b372e894af8c`              |
 | KV              | BUDGET_KV     | `cf5573e52dd143f899554a7e424a345c`              |
 | Vectorize       | audit-vectors | 768 维 cosine                                   |
-| Backend Worker  | audit-api     | 最近版本 `c5f1016e-79ae-44c2-9079-3e5286300558` |
+| Backend Worker  | geo-audit-api | 最近版本 `c5f1016e-79ae-44c2-9079-3e5286300558` |
 | Frontend Worker | geoscoreapp   | 最近版本 `7467452e-1ace-4e38-b84e-0692927c5aab` |
 
 D1 migrations 已应用：
