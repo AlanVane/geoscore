@@ -33,7 +33,7 @@ export interface BrandPresence {
 }
 
 const SOCIAL_PATTERNS: Array<{ platform: string; regex: RegExp; handle: (m: RegExpMatchArray) => string }> = [
-  { platform: 'X / Twitter',  regex: /https?:\/\/(www\.)?(twitter|x)\.com\/((?!intent|share|home|search)[a-zA-Z0-9_]{1,50})\/?/i, handle: m => `@${m[3]}` },
+  { platform: 'Twitter / X',  regex: /https?:\/\/(www\.)?(twitter|x)\.com\/((?!intent|share|home|search)[a-zA-Z0-9_]{1,50})\/?/i, handle: m => `@${m[3]}` },
   { platform: 'LinkedIn',     regex: /https?:\/\/(www\.)?linkedin\.com\/(company|in)\/([a-zA-Z0-9_-]{2,80})\/?/i, handle: m => m[3] },
   { platform: 'Facebook',     regex: /https?:\/\/(www\.)?facebook\.com\/(?!sharer|share|dialog|plugins)([a-zA-Z0-9._-]{2,80})\/?/i, handle: m => m[2] },
   { platform: 'Instagram',    regex: /https?:\/\/(www\.)?instagram\.com\/([a-zA-Z0-9._]{1,30})\/?/i, handle: m => `@${m[2]}` },
