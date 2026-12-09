@@ -1,5 +1,6 @@
 import type { Env } from '../lib/types';
 import { type Lang, langDirective, pick } from '../lib/i18n';
+import { aiText } from '../lib/llm';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -47,12 +48,12 @@ Output the JSON object only, like this:
 
   try {
     const result = await (env.AI as any).run('@cf/meta/llama-3.3-70b-instruct-fp8-fast', {
-      prompt,
+      messages: [{ role: 'user', content: prompt }],
       stream: false,
       max_tokens: 250,
-    }) as { response: string };
+    });
 
-    const raw = (result.response ?? '').trim();
+    const raw = aiText(result).trim();
 
     // Extract a JSON object even if the model adds surrounding prose
     const match = raw.match(/\{[^{}]*"title"[^{}]*"description"[^{}]*\}/s)

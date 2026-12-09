@@ -15,6 +15,7 @@ import { handleGeoProbe } from './routes/geo_probe';
 import { handleHistory } from './routes/history';
 import { handleFeedback, handleLearningAdmin } from './routes/feedback';
 import { normaliseLang, localizeModuleResult, pick, type Lang } from './lib/i18n';
+import { aiText } from './lib/llm';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -338,7 +339,7 @@ async function handleLlmTest(env: Env): Promise<Response> {
       messages: TEST_MESSAGES,
       max_tokens: 20,
     } as Parameters<typeof env.AI.run>[1]);
-    const text = (cfResult as { response?: string }).response ?? '';
+    const text = aiText(cfResult);
     result.cf_ai = { ok: true, text: text.slice(0, 100) };
   } catch (e) {
     result.cf_ai = { ok: false, error: String(e).slice(0, 200) };
@@ -386,7 +387,7 @@ async function handleLlmTest(env: Env): Promise<Response> {
       messages: GEO_MESSAGES,
       max_tokens: 250,
     } as Parameters<typeof env.AI.run>[1]);
-    const raw = (cfResult as { response?: string }).response ?? '';
+    const raw = aiText(cfResult);
     const match = raw.match(/\[[\s\S]*?\]/);
     result.geo_query_test = { ok: !!match, raw: raw.slice(0, 300), parsed: match ? match[0] : null };
   } catch (e) {

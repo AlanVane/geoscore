@@ -1,5 +1,6 @@
 import type { Env } from '../lib/types';
 import { type Lang, langDirective, pick } from '../lib/i18n';
+import { aiText } from '../lib/llm';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -64,13 +65,15 @@ Context:
 Write ONLY the llms.txt content. No explanation, no preamble. Be specific and accurate. For pages you cannot know, use realistic generic paths like /about, /services, /contact, /blog.${langDirective(lang)}`;
 
   try {
-    const stream = await (env.AI as any).run('@cf/meta/llama-3.3-70b-instruct-fp8-fast', {
-      prompt,
-      stream: true,
+    const result = await (env.AI as any).run('@cf/meta/llama-3.3-70b-instruct-fp8-fast', {
+      messages: [{ role: 'user', content: prompt }],
+      stream: false,
       max_tokens: 900,
-    }) as ReadableStream;
+    });
+    const text = aiText(result);
+    const body = `data: ${JSON.stringify({ response: text })}\n\ndata: [DONE]\n\n`;
 
-    return new Response(stream, {
+    return new Response(body, {
       headers: {
         'Content-Type': 'text/event-stream',
         'Cache-Control': 'no-cache',
