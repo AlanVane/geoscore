@@ -54,15 +54,6 @@ custom_domain = true
 [triggers]
 crons = ["0 2 * * *", "0 8 * * 1"]
 
-# ── Email alerts (optional) ───────────────────────────────────────────────────
-# Resend only. Verify a sending domain in Resend, then set the API key with:
-#   wrangler secret put RESEND_API_KEY
-#
-# If Cloudflare Email Routing handles inbound mail for the root domain, verify a
-# dedicated subdomain in Resend (for example send.example.com) and send from
-# alerts@send.example.com. Resend's MX, SPF and DKIM records then live on that
-# subdomain and do not touch the root domain's MX records.
-
 # ── Environment variables ─────────────────────────────────────────────────────
 [vars]
 # Nominatim (OpenStreetMap geocoding) requires a user-agent string.
@@ -71,12 +62,6 @@ NOMINATIM_USER_AGENT = "YourAppName/1.0 (contact@yourdomain.com)"
 
 # Daily browser (Puppeteer) budget in seconds. 540 = 9 minutes.
 DAILY_BROWSER_BUDGET_SECONDS = "540"
-
-# Email alerts. ALERT_FROM must be a sender on a Resend-verified domain.
-# Use a dedicated sending subdomain, not the root domain.
-# ALERT_FROM = "alerts@send.yourdomain.com"
-# ALERT_MODE = "public"      # public | fixed
-# ALERT_EMAILS = ""           # comma-separated, used when ALERT_MODE = "fixed"
 
 # ── Secrets (set via `wrangler secret put`, NOT in this file) ─────────────────
 # RESEND_API_KEY — required for alert emails; alerts stay disabled without it

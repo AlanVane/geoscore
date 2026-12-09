@@ -45,8 +45,7 @@ Cron triggers：
 - `workers_dev = false`
 - `preview_urls = false`
 - `NOMINATIM_USER_AGENT = "GeoAuditTool/1.0 (tech@alanpally.com)"`
-- `ALERT_FROM = "alerts@send.alanpally.com"`
-- `ALERT_MODE = "public"`
+- `ALERT_FROM` 默认值为 `alerts@send.alanpally.com`，定义在 `src/index.ts`；`wrangler.toml` 不再设置 `ALERT_*`
 - 告警邮件只走 Resend，`geo-audit-api` 没有 `[[send_email]]` binding
 - `RESEND_API_KEY` 已配置为 Worker secret；未配置时 `/api/monitor` 返回 `enabled:false`
 - Cloudflare Email Sending 保持启用，`saasmail` Worker 通过 `mail.alanpally.com` 使用；不要执行 `wrangler email sending disable alanpally.com`

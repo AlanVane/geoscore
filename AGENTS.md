@@ -42,13 +42,13 @@ npx wrangler deploy --config wrangler.frontend.toml --dry-run
 
 ## Email
 
-- Alert emails are Resend-only. `ALERT_FROM=alerts@send.alanpally.com` on `geo-audit-api`.
+- Alert emails are Resend-only. `ALERT_FROM` defaults to `alerts@send.alanpally.com` in `src/index.ts`; `wrangler.toml` does not set `ALERT_*`.
 - Resend verifies `send.alanpally.com` through Cloudflare DNS. Do not move Resend records to the root domain.
 - `RESEND_API_KEY` is a Worker secret on `geo-audit-api`.
 - Root `alanpally.com` receives mail through Cloudflare Email Routing: MX `route1/2/3.mx.cloudflare.net`, SPF `include:_spf.mx.cloudflare.net`, DMARC `p=reject`.
 - Cloudflare Email Sending stays enabled on `alanpally.com` for the `saasmail` worker at `mail.alanpally.com`. Do not run `wrangler email sending disable alanpally.com`.
 - Generated links use `APP_URL = https://geoscore.alanpally.com` in `src/index.ts`.
-- `ALERT_MODE=public` accepts any subscriber. `ALERT_MODE=fixed` only sends to `ALERT_EMAILS`.
+- `ALERT_MODE=public` accepts any subscriber. `ALERT_MODE=fixed` only sends to `ALERT_EMAILS`. Do not add `ALERT_*` back to `wrangler.toml`; override with a Worker variable only when needed.
 
 ## Optional keys
 
