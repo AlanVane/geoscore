@@ -1,0 +1,86 @@
+# AGENTS.md
+
+GeoScore is a Cloudflare Workers SEO and AI-visibility audit tool. This repo is the AlanVane fork deployed to alanpally.com.
+
+## Stack
+
+- Backend: Cloudflare Workers, TypeScript, D1, KV, Vectorize, Workers AI.
+- Frontend: Workers static assets, plain HTML/CSS/JS, no build step.
+- Package manager: npm. Use `package-lock.json`; do not introduce pnpm or yarn.
+- Compatibility date: `2026-12-09` in `wrangler.toml` and `wrangler.frontend.toml`.
+
+## Deployment
+
+| Resource        | Name or URL                                         |
+| --------------- | --------------------------------------------------- |
+| Frontend        | https://geoscore.alanpally.com                      |
+| Backend         | https://geo-audit-api.alanpally.com                 |
+| Backend Worker  | `geo-audit-api`                                     |
+| Frontend Worker | `geoscoreapp`                                       |
+| D1              | `audit-db` / `4fcc587c-7364-4f5a-b0c2-2531a4f0d152` |
+| KV              | `AUDIT_KV` / `6e34b1b761754f93b8b7b372e894af8c`     |
+| KV              | `BUDGET_KV` / `cf5573e52dd143f899554a7e424a345c`    |
+| Vectorize       | `audit-vectors`                                     |
+| Cron            | `0 2 * * *` and `0 8 * * 1` UTC                     |
+
+- `workers_dev` and preview URLs are disabled.
+- There is no CI workflow. Merge the PR, then deploy manually.
+- `DEPLOYMENT.md` holds the deployment record, current versions and verification results. Keep it current.
+
+## Commands
+
+```bash
+npm run dev                 # wrangler dev
+npm run deploy              # deploy backend
+npm run deploy:pages        # deploy frontend static assets
+npm run db:migrate          # apply D1 migrations remotely
+npx tsc --noEmit            # typecheck
+node --check frontend/app.js
+npx wrangler deploy --dry-run
+npx wrangler deploy --config wrangler.frontend.toml --dry-run
+```
+
+## Email
+
+- Alert emails are Resend-only. `ALERT_FROM=alerts@send.alanpally.com` on `geo-audit-api`.
+- Resend verifies `send.alanpally.com` through Cloudflare DNS. Do not move Resend records to the root domain.
+- `RESEND_API_KEY` is a Worker secret on `geo-audit-api`.
+- Root `alanpally.com` receives mail through Cloudflare Email Routing: MX `route1/2/3.mx.cloudflare.net`, SPF `include:_spf.mx.cloudflare.net`, DMARC `p=reject`.
+- Cloudflare Email Sending stays enabled on `alanpally.com` for the `saasmail` worker at `mail.alanpally.com`. Do not run `wrangler email sending disable alanpally.com`.
+- Generated links use `APP_URL = https://geoscore.alanpally.com` in `src/index.ts`.
+- `ALERT_MODE=public` accepts any subscriber. `ALERT_MODE=fixed` only sends to `ALERT_EMAILS`.
+
+## Optional keys
+
+Set with `npx wrangler secret put <NAME>`. Missing keys degrade features but do not break the app.
+
+| Key                 | Effect when set                                   | Effect when missing               |
+| ------------------- | ------------------------------------------------- | --------------------------------- |
+| `PAGESPEED_API_KEY` | `/api/lighthouse` uses the PageSpeed Insights API | `/api/lighthouse` returns 503     |
+| `GOOGLE_API_KEY`    | CrUX real-user Core Web Vitals                    | CrUX module reports a missing key |
+| `OPENPAGERANK_KEY`  | Authority score includes Open PageRank            | PageRank signal is omitted        |
+| `GROQ_API_KEY`      | LLM fallback when Workers AI is unavailable       | Workers AI is the only LLM path   |
+
+## Conventions
+
+- Use semantic commit messages.
+- Open a PR and merge with a merge commit. Do not push directly to `main`.
+- Keep `wrangler.toml` and `wrangler.toml.example` in sync.
+- Keep TypeScript in the existing style: single quotes, 2-space indentation.
+- Frontend code is plain JS in `frontend/`; there is no bundler or framework.
+- Do not put secrets in the repo. Use `wrangler secret put`.
+- Do not reintroduce `SEARXNG_URL` or `PERPLEXITY_API_KEY`; they were removed because the code never used them.
+
+## Gotchas
+
+- `wrangler secret put <NAME>` reads from stdin. `--name` is optional when running in the project directory.
+- Local `wrangler dev --local` has no `RESEND_API_KEY`, so `/api/monitor` reports `enabled:false`.
+- `/api/monitor` has shown rare transient TLS EOF errors. Retry before treating it as a failure.
+- `wrangler d1 migrations list --remote` has shown transient `fetch failed` errors. Retry.
+- Renaming a Worker is not a `wrangler` command. Use the Workers API or the dashboard.
+- The backend and frontend have separate Wrangler configs and separate deploys.
+- The alert email and `/embed.js` links depend on `APP_URL`; update it if the frontend domain changes.
+
+## Self-update
+
+Update this file when Worker names, domains, bindings, deploy commands, email configuration, optional key behavior, or project conventions change. Do not duplicate large sections from `README.md` or `DEPLOYMENT.md`.

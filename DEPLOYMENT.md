@@ -24,8 +24,8 @@
 | KV              | AUDIT_KV      | `6e34b1b761754f93b8b7b372e894af8c`              |
 | KV              | BUDGET_KV     | `cf5573e52dd143f899554a7e424a345c`              |
 | Vectorize       | audit-vectors | 768 维 cosine                                   |
-| Backend Worker  | geo-audit-api | 最近版本 `6c3ff471-11aa-4fa5-a210-bab04efb2a18` |
-| Frontend Worker | geoscoreapp   | 最近版本 `29eab0cc-ec93-41dd-9609-d88117e3e3f8` |
+| Backend Worker  | geo-audit-api | 最近版本 `d3b7209c-d310-4b87-bb60-6bff55e37a99` |
+| Frontend Worker | geoscoreapp   | 最近版本 `56f69b17-ee94-420e-badc-f827e310e51f` |
 
 D1 migrations 已应用：
 
@@ -47,8 +47,9 @@ Cron triggers：
 - `NOMINATIM_USER_AGENT = "GeoAuditTool/1.0 (tech@alanpally.com)"`
 - `ALERT_FROM = "alerts@send.alanpally.com"`
 - `ALERT_MODE = "public"`
-- 告警邮件只走 Resend，没有 `[[send_email]]` binding
+- 告警邮件只走 Resend，`geo-audit-api` 没有 `[[send_email]]` binding
 - `RESEND_API_KEY` 已配置为 Worker secret；未配置时 `/api/monitor` 返回 `enabled:false`
+- Cloudflare Email Sending 保持启用，`saasmail` Worker 通过 `mail.alanpally.com` 使用；不要执行 `wrangler email sending disable alanpally.com`
 
 ## 部署命令
 
@@ -83,6 +84,7 @@ npx wrangler secret put OPENPAGERANK_KEY
 - 配置前后根域 MX、SPF、DMARC 完全一致，没有被覆盖。
 - 不要把 Resend 的 MX 记录加到根域，否则会覆盖 Email Routing 的 MX，根域收信会中断。
 - 不要修改根域的 SPF（`include:_spf.mx.cloudflare.net`）和 DMARC（`p=reject`）。Resend 用子域 DKIM 对齐，不需要动根域记录。
+- Cloudflare Email Sending 继续为 `saasmail` 服务，不要关闭。Resend 只新增 `send.alanpally.com` 子域记录，没有改根域。
 
 配置步骤：
 
@@ -149,3 +151,11 @@ curl -N https://geo-audit-api.alanpally.com/api/audit/example.com
 - 部署 binding 中没有 `EMAIL`，告警只走 Resend
 - 根域 MX/SPF/DMARC 未变，`send.alanpally.com` 的 Resend CNAME 和 DKIM 记录存在
 - 2026-12-09 使用 Resend CLI 从 `alerts@send.alanpally.com` 发送测试邮件成功
+
+2026-12-09 公共链接修复验证：
+
+- 后端版本 `d3b7209c-d310-4b87-bb60-6bff55e37a99`，前端版本 `56f69b17-ee94-420e-badc-f827e310e51f`
+- `/embed.js` 输出 `https://geoscore.alanpally.com/`
+- `/sitemap.xml` 包含 `/tools`
+- `https://geoscore.alanpally.com/tools` 返回 200
+- Cloudflare Email Sending 仍启用，`saasmail` 未改动
