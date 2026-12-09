@@ -4,11 +4,9 @@ export interface Env {
   BUDGET_KV: KVNamespace;
   VECTORS: VectorizeIndex;
   AI: Ai;
-  EMAIL?: SendEmail;
   NOMINATIM_USER_AGENT: string;
   SEARXNG_URL: string;
   DAILY_BROWSER_BUDGET_SECONDS: string;
-  EMAIL_PROVIDER?: 'auto' | 'cloudflare' | 'resend';
   ALERT_MODE?: 'public' | 'fixed';
   ALERT_EMAILS?: string;
   ALERT_FROM?: string;

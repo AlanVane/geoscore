@@ -24,7 +24,7 @@
 | KV              | AUDIT_KV      | `6e34b1b761754f93b8b7b372e894af8c`              |
 | KV              | BUDGET_KV     | `cf5573e52dd143f899554a7e424a345c`              |
 | Vectorize       | audit-vectors | 768 维 cosine                                   |
-| Backend Worker  | audit-api     | 最近版本 `c5f1016e-79ae-44c2-9079-3e5286300558` |
+| Backend Worker  | geo-audit-api | 最近版本 `6c3ff471-11aa-4fa5-a210-bab04efb2a18` |
 | Frontend Worker | geoscoreapp   | 最近版本 `7467452e-1ace-4e38-b84e-0692927c5aab` |
 
 D1 migrations 已应用：
@@ -45,11 +45,10 @@ Cron triggers：
 - `workers_dev = false`
 - `preview_urls = false`
 - `NOMINATIM_USER_AGENT = "GeoAuditTool/1.0 (tech@alanpally.com)"`
-- `ALERT_FROM = "alerts@alanpally.com"`
+- `ALERT_FROM = "alerts@send.alanpally.com"`
 - `ALERT_MODE = "public"`
-- `EMAIL` binding 使用 Cloudflare Email Sending
-- 没有配置可选密钥
-- 不需要 `RESEND_API_KEY`
+- 告警邮件只走 Resend，没有 `[[send_email]]` binding
+- `RESEND_API_KEY` 需要配置为 Worker secret；未配置时 `/api/monitor` 返回 `enabled:false`
 
 ## 部署命令
 
@@ -70,9 +69,32 @@ npx wrangler secret put OPENPAGERANK_KEY
 
 ## 后续配置
 
-### 邮件提醒
+### 邮件提醒（Resend）
 
-Cloudflare Email Sending 已经配置完成。当前是 `ALERT_MODE = "public"`，收件人来自 `/api/monitor` 的订阅表，不是 `ALERT_FROM`。`ALERT_FROM` 只是发件人。
+告警邮件只走 Resend。当前是 `ALERT_MODE = "public"`，收件人来自 `/api/monitor` 的订阅表，`ALERT_FROM` 只是发件人。
+
+发送域名使用独立子域 `send.alanpally.com`，与根域 `alanpally.com` 的收信完全分开：
+
+- 根域 `alanpally.com` 的 MX 保持 `route1/2/3.mx.cloudflare.net`，由 Cloudflare Email Routing 收信。
+- Resend 只验证 `send.alanpally.com`。2026-12-09 通过 Resend 的 Cloudflare 自动配置只写入了 3 条子域记录：
+  - CNAME `rsend.send.alanpally.com` -> `rsend.forge.rmta.net`
+  - CNAME `send.send.alanpally.com` -> `send.forge.rmta.net`
+  - TXT `resend._domainkey.send.alanpally.com`（DKIM）
+- 配置前后根域 MX、SPF、DMARC 完全一致，没有被覆盖。
+- 不要把 Resend 的 MX 记录加到根域，否则会覆盖 Email Routing 的 MX，根域收信会中断。
+- 不要修改根域的 SPF（`include:_spf.mx.cloudflare.net`）和 DMARC（`p=reject`）。Resend 用子域 DKIM 对齐，不需要动根域记录。
+
+配置步骤：
+
+1. 在 Resend 添加域名 `send.alanpally.com`。
+2. 使用 Resend 的 Cloudflare 自动配置，只写入 `send.alanpally.com` 子域记录。
+3. 设置 Worker secret：
+
+```bash
+npx wrangler secret put RESEND_API_KEY
+```
+
+4. 部署后确认 `/api/monitor` 返回 `{"mode":"public","enabled":true}`。
 
 接收周报的步骤：
 
@@ -87,7 +109,7 @@ ALERT_MODE = "fixed"
 ALERT_EMAILS = "you@example.com,friend@example.com"
 ```
 
-注意这会关闭公开订阅。Free 部署还需要在 `[[send_email]]` 中配置 `allowed_destination_addresses`，并且每个地址都必须先验证。
+注意这会关闭公开订阅。
 
 ### 可选密钥
 
@@ -98,7 +120,7 @@ ALERT_EMAILS = "you@example.com,friend@example.com"
 | `GOOGLE_API_KEY`     | CrUX 真实用户数据          | CrUX 模块提示缺少 key                   |
 | `OPENPAGERANK_KEY`   | Authority 的 PageRank 信号 | 该信号缺失                              |
 | `PERPLEXITY_API_KEY` | 代码未实际调用             | 配了也不会生效                          |
-| `RESEND_API_KEY`     | Resend 备用发信            | 不需要，Cloudflare Email Sending 已启用 |
+| `RESEND_API_KEY`     | 告警邮件发信（Resend）     | `/api/monitor` 显示 `enabled:false`，不发信 |
 
 ### 已知遗留
 
@@ -125,3 +147,12 @@ curl -N https://geo-audit-api.alanpally.com/api/audit/example.com
 - `/api/stats` 正常返回
 - `/api/audit/example.com` 正常推送 SSE progress 事件
 - 部署输出只包含自定义域名，workers.dev 已关闭
+
+2026-12-09 Resend 切换验证：
+
+- `RESEND_API_KEY` 已设置为 Worker secret
+- 当前版本 `6c3ff471-11aa-4fa5-a210-bab04efb2a18` 已 100% 上线
+- `/api/monitor` 返回 `{"mode":"public","enabled":true}`
+- 部署 binding 中没有 `EMAIL`，告警只走 Resend
+- 根域 MX/SPF/DMARC 未变，`send.alanpally.com` 的 Resend CNAME 和 DKIM 记录存在
+- 2026-12-09 使用 Resend CLI 从 `alerts@send.alanpally.com` 发送测试邮件成功
