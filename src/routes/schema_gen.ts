@@ -1,5 +1,6 @@
 import type { Env } from '../lib/types';
 import { type Lang, langDirective, pick } from '../lib/i18n';
+import { aiText } from '../lib/llm';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -103,13 +104,15 @@ Rules:
 - Output ONLY the raw JSON object. No <script> tags. No markdown. No explanation.${langDirective(lang)}`;
 
   try {
-    const stream = await (env.AI as any).run('@cf/meta/llama-3.3-70b-instruct-fp8-fast', {
-      prompt,
-      stream: true,
+    const result = await (env.AI as any).run('@cf/meta/llama-3.3-70b-instruct-fp8-fast', {
+      messages: [{ role: 'user', content: prompt }],
+      stream: false,
       max_tokens: 900,
     });
+    const text = aiText(result);
+    const body = `data: ${JSON.stringify({ response: text })}\n\ndata: [DONE]\n\n`;
 
-    return new Response(stream as ReadableStream, {
+    return new Response(body, {
       headers: { 'Content-Type': 'text/event-stream', ...CORS },
     });
   } catch {

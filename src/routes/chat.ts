@@ -1,6 +1,7 @@
 import type { Env } from '../lib/types';
 import { CHAT_SYSTEM } from '../prompts';
 import { type Lang, langDirective, pick } from '../lib/i18n';
+import { aiText } from '../lib/llm';
 
 export async function handleChat(req: Request, auditId: string, env: Env, ctx: ExecutionContext, lang: Lang = 'en'): Promise<Response> {
   let body: { question?: string; session_id?: string };
@@ -65,7 +66,7 @@ export async function handleChat(req: Request, auditId: string, env: Env, ctx: E
   try {
     aiResult = await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast', {
       messages,
-      stream: true,
+      stream: false,
     } as Parameters<typeof env.AI.run>[1]);
   } catch {
     const message = pick(lang, 'AI is temporarily unavailable — please try again in a moment.', 'AI 暂时不可用 —— 请稍后重试。');
@@ -79,40 +80,19 @@ export async function handleChat(req: Request, auditId: string, env: Env, ctx: E
     });
   }
 
+  const text = aiText(aiResult);
+
   // Save assistant response (best-effort, async)
-  const [stream1, stream2] = (aiResult as unknown as ReadableStream).tee();
+  if (text) {
+    ctx.waitUntil(
+      env.DB.prepare(
+        `INSERT INTO chat_history (audit_id, session_id, role, content) VALUES (?, ?, 'assistant', ?)`
+      ).bind(auditId, sessionId, text).run().catch(() => {})
+    );
+  }
 
-  // Collect full response to save to history
-  const saveToHistory = async () => {
-    const reader = stream2.getReader();
-    const decoder = new TextDecoder();
-    let fullText = '';
-    try {
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        const chunk = decoder.decode(value);
-        // Parse SSE chunks from Workers AI stream
-        const lines = chunk.split('\n').filter(l => l.startsWith('data: '));
-        for (const line of lines) {
-          try {
-            const data = JSON.parse(line.slice(6));
-            if (data.response) fullText += data.response;
-          } catch { /* skip */ }
-        }
-      }
-      if (fullText) {
-        await env.DB.prepare(
-          `INSERT INTO chat_history (audit_id, session_id, role, content) VALUES (?, ?, 'assistant', ?)`
-        ).bind(auditId, sessionId, fullText).run();
-      }
-    } catch { /* non-critical */ }
-  };
-
-  // Keep Worker alive until history is saved
-  ctx.waitUntil(saveToHistory());
-
-  return new Response(stream1, {
+  const sseBody = `data: ${JSON.stringify({ response: text })}\n\ndata: [DONE]\n\n`;
+  return new Response(sseBody, {
     headers: {
       'Content-Type': 'text/event-stream',
       'Cache-Control': 'no-cache',

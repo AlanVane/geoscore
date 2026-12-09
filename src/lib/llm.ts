@@ -5,6 +5,18 @@ export interface LlmMessage {
   content: string;
 }
 
+/** Extract text from native Workers AI responses and OpenAI-compatible responses. */
+export function aiText(result: unknown): string {
+  if (!result || typeof result !== 'object') return '';
+  const r = result as {
+    response?: unknown;
+    choices?: Array<{ message?: { content?: unknown } }>;
+  };
+  if (typeof r.response === 'string') return r.response;
+  const content = r.choices?.[0]?.message?.content;
+  return typeof content === 'string' ? content : '';
+}
+
 /**
  * Stable short hash for a string — used as KV cache key.
  * FNV-1a 32-bit, hex-encoded. Fast, no crypto API needed.
@@ -54,7 +66,7 @@ export async function callLlm(
       messages,
       max_tokens,
     } as Parameters<typeof env.AI.run>[1]);
-    cfText = (result as { response?: string }).response ?? '';
+    cfText = aiText(result);
   } catch {
     // ANY CF AI error (quota 4006, capacity, timeout) → fall through to Groq.
     // We previously only fell through on 4006, so other errors silently killed

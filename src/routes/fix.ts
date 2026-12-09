@@ -1,5 +1,6 @@
 import type { Env } from '../lib/types';
 import { type Lang, langDirective, pick } from '../lib/i18n';
+import { aiText } from '../lib/llm';
 
 export async function handleFix(req: Request, env: Env, lang: Lang = 'en'): Promise<Response> {
   let body: { domain?: string; title?: string; why?: string; template_id?: string };
@@ -39,7 +40,7 @@ export async function handleFix(req: Request, env: Env, lang: Lang = 'en'): Prom
         },
         { role: 'user', content: prompt },
       ],
-      stream: true,
+      stream: false,
     } as Parameters<typeof env.AI.run>[1]);
   } catch {
     const message = pick(lang, 'AI is temporarily unavailable — please try again in a moment.', 'AI 暂时不可用 —— 请稍后重试。');
@@ -54,7 +55,10 @@ export async function handleFix(req: Request, env: Env, lang: Lang = 'en'): Prom
     });
   }
 
-  return new Response(aiResult as unknown as ReadableStream, {
+  const text = aiText(aiResult);
+  const sseBody = `data: ${JSON.stringify({ response: text })}\n\ndata: [DONE]\n\n`;
+
+  return new Response(sseBody, {
     headers: {
       'Content-Type': 'text/event-stream',
       'Cache-Control': 'no-cache',
