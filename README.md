@@ -239,9 +239,6 @@ If Cloudflare Email Routing handles inbound mail for your root domain, verify a 
 |---|---|---|
 | `NOMINATIM_USER_AGENT` | Yes | Your app name + contact email for OpenStreetMap geocoding API |
 | `DAILY_BROWSER_BUDGET_SECONDS` | No | Max seconds/day for browser-based checks (default: 540) |
-| `ALERT_MODE` | No | `public` or `fixed` (fixed uses `ALERT_EMAILS`) |
-| `ALERT_EMAILS` | No | Comma-separated recipients for `fixed` mode |
-| `ALERT_FROM` | No | Sender address on a Resend-verified domain; alerts stay disabled without it |
 | `RESEND_API_KEY` | No | Resend API key for weekly monitoring alert emails |
 
 ---
