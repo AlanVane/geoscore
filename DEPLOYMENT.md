@@ -24,7 +24,7 @@
 | KV              | AUDIT_KV      | `6e34b1b761754f93b8b7b372e894af8c`              |
 | KV              | BUDGET_KV     | `cf5573e52dd143f899554a7e424a345c`              |
 | Vectorize       | audit-vectors | 768 维 cosine                                   |
-| Backend Worker  | geo-audit-api | 最近版本 `d3b7209c-d310-4b87-bb60-6bff55e37a99` |
+| Backend Worker  | geo-audit-api | 最近版本 `aa421fbc-e0f9-494d-8737-570439b9293b` |
 | Frontend Worker | geoscoreapp   | 最近版本 `56f69b17-ee94-420e-badc-f827e310e51f` |
 
 D1 migrations 已应用：
@@ -49,6 +49,9 @@ Cron triggers：
 - 告警邮件只走 Resend，`geo-audit-api` 没有 `[[send_email]]` binding
 - `RESEND_API_KEY` 已配置为 Worker secret；未配置时 `/api/monitor` 返回 `enabled:false`
 - Cloudflare Email Sending 保持启用，`saasmail` Worker 通过 `mail.alanpally.com` 使用；不要执行 `wrangler email sending disable alanpally.com`
+- Workers AI 主模型：`@cf/meta/llama-3.3-70b-instruct-fp8-fast`
+- AI 接口返回单个 `{response}` SSE 事件，不再逐字流式
+- `GROQ_API_KEY` 未配置；Groq 对中国大陆出口返回 403，AI 只走 Workers AI
 
 ## 部署命令
 
@@ -114,13 +117,13 @@ ALERT_EMAILS = "you@example.com,friend@example.com"
 
 ### 可选密钥
 
-| 变量                 | 作用                       | 不配置的后果                            |
-| -------------------- | -------------------------- | --------------------------------------- |
-| `GROQ_API_KEY`       | LLM 备用通道               | 使用 Workers AI，当前可用               |
-| `PAGESPEED_API_KEY`  | Lighthouse                 | `/api/lighthouse` 返回 503              |
-| `GOOGLE_API_KEY`     | CrUX 真实用户数据          | CrUX 模块提示缺少 key                   |
-| `OPENPAGERANK_KEY`   | Authority 的 PageRank 信号 | 该信号缺失                              |
-| `RESEND_API_KEY`     | 告警邮件发信（Resend）     | `/api/monitor` 显示 `enabled:false`，不发信 |
+| 变量                 | 作用                       | 不配置的后果                                | 当前部署                                        |
+| -------------------- | -------------------------- | ------------------------------------------- | ----------------------------------------------- |
+| `GROQ_API_KEY`       | LLM 备用通道               | Workers AI 是唯一 LLM 路径                  | 未配置；Groq 对中国大陆出口返回 403             |
+| `PAGESPEED_API_KEY`  | Lighthouse                 | `/api/lighthouse` 返回 503                  | 已配置                                          |
+| `GOOGLE_API_KEY`     | CrUX 真实用户数据          | CrUX 模块提示缺少 key                       | 已配置                                          |
+| `OPENPAGERANK_KEY`   | Authority 的 PageRank 信号 | 该信号缺失                                  | 未配置；免费 key 绑定单个 IP，Worker 出口不固定 |
+| `RESEND_API_KEY`     | 告警邮件发信（Resend）     | `/api/monitor` 显示 `enabled:false`，不发信 | 已配置                                          |
 
 ## 验证
 
@@ -158,3 +161,10 @@ curl -N https://geo-audit-api.alanpally.com/api/audit/example.com
 - `/sitemap.xml` 包含 `/tools`
 - `https://geoscore.alanpally.com/tools` 返回 200
 - Cloudflare Email Sending 仍启用，`saasmail` 未改动
+
+2026-12-09 AI 模型迁移验证：
+
+- `/api/llm-test`：`cf_ai.ok:true`，`geo_query_test.ok:true`
+- `/api/lighthouse?domain=example.com`：score 100，issues 为空
+- CrUX `stripe.com`：`has_data:true`，performance score 85
+- `GROQ_API_KEY` 已删除；`groq` 返回 `GROQ_API_KEY secret not set`，AI 仍正常
