@@ -5,7 +5,6 @@ export interface Env {
   VECTORS: VectorizeIndex;
   AI: Ai;
   NOMINATIM_USER_AGENT: string;
-  SEARXNG_URL: string;
   DAILY_BROWSER_BUDGET_SECONDS: string;
   ALERT_MODE?: 'public' | 'fixed';
   ALERT_EMAILS?: string;
@@ -15,7 +14,6 @@ export interface Env {
   PAGESPEED_API_KEY?: string;
   OPENPAGERANK_KEY?: string;
   GROQ_API_KEY?: string;
-  PERPLEXITY_API_KEY?: string;
 }
 
 export interface Business {
