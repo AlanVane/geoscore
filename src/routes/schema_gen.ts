@@ -103,7 +103,7 @@ Rules:
 - Output ONLY the raw JSON object. No <script> tags. No markdown. No explanation.${langDirective(lang)}`;
 
   try {
-    const stream = await (env.AI as any).run('@cf/meta/llama-3.1-8b-instruct', {
+    const stream = await (env.AI as any).run('@cf/meta/llama-3.3-70b-instruct-fp8-fast', {
       prompt,
       stream: true,
       max_tokens: 900,
