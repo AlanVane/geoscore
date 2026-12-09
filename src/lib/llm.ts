@@ -24,7 +24,7 @@ function fnv32(s: string): string {
  * Priority:
  *  1. KV cache (24-hour TTL) — costs zero quota, instant response
  *  2. Cloudflare Workers AI (@cf/meta/llama-3.1-8b-instruct) — free tier
- *  3. Groq (llama-3.1-8b-instant) — free: 14,400 req/day
+ *  3. Groq (openai/gpt-oss-20b) — free-tier fallback
  *
  * Falls back to Groq on ANY CF AI error (not just quota 4006).
  * This ensures quota exhaustion, capacity issues, or transient errors
@@ -68,7 +68,7 @@ export async function callLlm(
     return cfText;
   }
 
-  // ── 2. Groq fallback (llama-3.1-8b-instant = Llama 3.1 8B, same model) ─────
+  // ── 2. Groq fallback (openai/gpt-oss-20b) ─────────────────────────────────
   if (!env.GROQ_API_KEY) {
     throw new Error('CF AI unavailable — set GROQ_API_KEY secret for free fallback');
   }
@@ -80,7 +80,7 @@ export async function callLlm(
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      model: 'llama-3.1-8b-instant',
+      model: 'openai/gpt-oss-20b',
       messages,
       max_tokens,
       temperature: 0.3,

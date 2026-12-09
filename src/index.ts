@@ -356,7 +356,7 @@ async function handleLlmTest(env: Env): Promise<Response> {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          model: 'llama-3.1-8b-instant',
+          model: 'openai/gpt-oss-20b',
           messages: TEST_MESSAGES,
           max_tokens: 20,
           temperature: 0,
