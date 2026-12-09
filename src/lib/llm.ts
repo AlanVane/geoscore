@@ -23,7 +23,7 @@ function fnv32(s: string): string {
  *
  * Priority:
  *  1. KV cache (24-hour TTL) — costs zero quota, instant response
- *  2. Cloudflare Workers AI (@cf/meta/llama-3.1-8b-instruct) — free tier
+ *  2. Cloudflare Workers AI (@cf/meta/llama-3.3-70b-instruct-fp8-fast)
  *  3. Groq (openai/gpt-oss-20b) — free-tier fallback
  *
  * Falls back to Groq on ANY CF AI error (not just quota 4006).
@@ -50,7 +50,7 @@ export async function callLlm(
   // ── 1. Cloudflare Workers AI ────────────────────────────────────────────────
   let cfText = '';
   try {
-    const result = await env.AI.run('@cf/meta/llama-3.1-8b-instruct', {
+    const result = await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast', {
       messages,
       max_tokens,
     } as Parameters<typeof env.AI.run>[1]);

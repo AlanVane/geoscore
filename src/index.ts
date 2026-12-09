@@ -334,7 +334,7 @@ async function handleLlmTest(env: Env): Promise<Response> {
 
   // Test CF AI
   try {
-    const cfResult = await env.AI.run('@cf/meta/llama-3.1-8b-instruct', {
+    const cfResult = await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast', {
       messages: TEST_MESSAGES,
       max_tokens: 20,
     } as Parameters<typeof env.AI.run>[1]);
@@ -382,7 +382,7 @@ async function handleLlmTest(env: Env): Promise<Response> {
   ];
   // Try CF AI directly (no KV cache involvement)
   try {
-    const cfResult = await env.AI.run('@cf/meta/llama-3.1-8b-instruct', {
+    const cfResult = await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast', {
       messages: GEO_MESSAGES,
       max_tokens: 250,
     } as Parameters<typeof env.AI.run>[1]);

@@ -64,7 +64,7 @@ Context:
 Write ONLY the llms.txt content. No explanation, no preamble. Be specific and accurate. For pages you cannot know, use realistic generic paths like /about, /services, /contact, /blog.${langDirective(lang)}`;
 
   try {
-    const stream = await (env.AI as any).run('@cf/meta/llama-3.1-8b-instruct', {
+    const stream = await (env.AI as any).run('@cf/meta/llama-3.3-70b-instruct-fp8-fast', {
       prompt,
       stream: true,
       max_tokens: 900,
