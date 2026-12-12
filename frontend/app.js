@@ -2894,8 +2894,9 @@ function renderSection(d) {
     const secScore = sh.score ?? 0;
     const secBar = secScore >= 80 ? 'bg-green-400' : secScore >= 50 ? 'bg-yellow-400' : 'bg-orange-400';
     const secText = secScore >= 80 ? 'text-green-700' : secScore >= 50 ? 'text-yellow-700' : 'text-orange-600';
-    const checksTotal = (data.checks ?? []).length;
-    const checksPassed = (data.checks ?? []).filter(c => c.passed).length;
+    const checksApplicable = (data.checks ?? []).filter(c => c.applicable !== false);
+    const checksTotal = checksApplicable.length;
+    const checksPassed = checksApplicable.filter(c => c.passed).length;
     const scoreNum = data.score ?? 0;
     const scoreBar = scoreNum >= 80 ? 'bg-green-400' : scoreNum >= 60 ? 'bg-yellow-400' : 'bg-orange-400';
     const scoreText = scoreNum >= 80 ? 'text-green-700' : scoreNum >= 60 ? 'text-yellow-700' : 'text-orange-600';
@@ -5330,7 +5331,9 @@ function renderComputedSections(data) {
   // ── International SEO ─────────────────────────────────────────────────────
   if (techData) {
     const langVal = techData.page_meta?.lang ?? null;
-    const hreflangPassed = techData.checks?.find(c => c.name === 'hreflang for multilingual')?.passed ?? false;
+    const hreflangCheck = techData.checks?.find(c => c.name === 'hreflang for multilingual');
+    const hreflangPassed = !!hreflangCheck?.passed;
+    const hreflangApplicable = hreflangCheck?.applicable !== false;
     const siHosting = mods.site_intel?.data?.hosting;
 
     // ccTLD → country map (most common ones globally)
@@ -5383,17 +5386,19 @@ function renderComputedSections(data) {
       <div class="divide-y divide-slate-50">
         ${row(langName ? '✓' : '⚠', 'HTML lang attribute',
           langVal ? `<code class="bg-slate-100 px-1.5 py-0.5 rounded font-mono text-[11px]">${esc(langVal)}</code> — ${esc(langName ?? langVal)}` : '<span class="text-amber-600">Not set — add lang to &lt;html&gt;</span>')}
-        ${row(hreflangPassed ? '✓' : '—', 'hreflang tags',
+        ${row(hreflangPassed ? '✓' : hreflangApplicable ? '⚠' : '—', 'hreflang tags',
           hreflangPassed
-            ? '<span class="text-green-700">Present — multilingual/regional targeting active</span>'
-            : '<span class="text-slate-400">Not detected — add only if serving multiple languages/regions</span>')}
+            ? `<span class="text-green-700">Present — multilingual/regional targeting active</span> <span class="text-slate-400">(${esc(hreflangCheck.detail ?? '')})</span>`
+            : hreflangApplicable
+              ? `<span class="text-amber-700"><span>Present but invalid</span> — ${esc(hreflangCheck.detail ?? '')}</span>`
+              : '<span class="text-slate-400">Not detected — add only if serving multiple languages/regions</span>')}
         ${ccCountry ? row('🏳', 'Country-code TLD', `<span class="text-blue-700">.${esc(tld)} → ${esc(ccCountry)}</span>`) : ''}
         ${siHosting?.country ? row('🖥', 'Server location',
           `${esc([siHosting.city, siHosting.country].filter(Boolean).join(', '))}`) : ''}
         ${geoLoc && geoLoc !== 'your area' ? row('📍', 'Detected audience',
           `<span class="text-purple-700">${esc(geoLoc)}</span>`) : ''}
       </div>
-      ${!hreflangPassed && (isCcTld || isPseudoCcTld) ? `
+      ${!hreflangApplicable && (isCcTld || isPseudoCcTld) ? `
         <div class="mt-3 p-2.5 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-800">
           ⚠ Country-code TLD detected but no hreflang found. If you serve multiple regions or languages,
           add <code class="bg-amber-100 px-1 rounded font-mono">rel="alternate" hreflang="..."</code> tags to signal each region to Google.
@@ -5814,7 +5819,8 @@ function computeEeat({ techData, schemaData, authData, contentData, offPageData,
   else if (contentData?.score >= 40) expt += 15;
   if (schemaData?.schemas_found?.some(s => ['Article', 'HowTo', 'FAQPage', 'Course'].includes(s))) expt += 20;
   if (onPageData?.headings?.h2 >= 3) expt += 10;
-  if (techData?.checks?.find(c => c.name?.includes('hreflang'))?.passed) expt += 10;
+  // hreflang is not an expertise signal, and it is optional: only multilingual/multi-region
+  // sites need it. Scoring it would penalise monolingual sites, so it is not scored here.
   // Wikipedia/Wikidata are strong expertise signals (entity knowledge graph presence)
   if (hasWikipedia) expt += 20;
   if (hasWikidata)  expt += 15;

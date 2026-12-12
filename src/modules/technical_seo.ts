@@ -70,6 +70,9 @@ interface Check {
   name: string;
   passed: boolean;
   detail?: string;
+  // false when the check does not apply to this site (e.g. hreflang on a single-language site);
+  // excluded from the score so it neither earns nor costs points.
+  applicable?: boolean;
 }
 
 export interface TechStack {
@@ -131,6 +134,101 @@ export interface ImageAudit {
 }
 
 const AI_BOTS = ['GPTBot', 'ClaudeBot', 'PerplexityBot', 'Google-Extended', 'CCBot', 'anthropic-ai'];
+
+// ISO 639-1 language codes and ISO 3166-1 alpha-2 region codes. Used to reject hreflang values
+// Google ignores (e.g. "sp", "en-UK"). Subtag order follows BCP 47: language[-script][-region].
+const HREFLANG_LANGS = new Set((
+  'aa ab ae af ak am an ar as av ay az ba be bg bh bi bm bn bo br bs ca ce ch co cr cs cu cv cy ' +
+  'da de dv dz ee el en eo es et eu fa ff fi fj fo fr fy ga gd gl gn gu gv ha he hi ho hr ht hu hy hz ' +
+  'ia id ie ig ii ik io is it iu ja jv ka kg ki kj kk kl km kn ko kr ks ku kv kw ky la lb lg li ln lo lt lu lv ' +
+  'mg mh mi mk ml mn mr ms mt my na nb nd ne ng nl nn no nr nv ny oc oj om or os pa pi pl ps pt qu ' +
+  'rm rn ro ru rw sa sc sd se sg si sk sl sm sn so sq sr ss st su sv sw ta te tg th ti tk tl tn to tr ts tt tw ty ' +
+  'ug uk ur uz ve vi vo wa wo xh yi yo za zh zu'
+).split(' '));
+
+const HREFLANG_REGIONS = new Set((
+  'AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ ' +
+  'CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR ' +
+  'GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP ' +
+  'KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ ' +
+  'NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW ' +
+  'SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ ' +
+  'UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW'
+).split(' '));
+
+interface HreflangAudit {
+  total: number;
+  problems: string[];
+  detail: string;
+}
+
+function normalizePageUrl(raw: string): string | null {
+  try {
+    const url = new URL(raw);
+    const path = url.pathname.replace(/\/+$/, '') || '/';
+    return `${url.protocol}//${url.host.toLowerCase()}${path}${url.search}`;
+  } catch {
+    return null;
+  }
+}
+
+function isInvalidHreflangCode(raw: string): boolean {
+  const value = raw.trim().toLowerCase();
+  if (value === 'x-default') return false;
+  const [lang, ...rest] = value.split('-');
+  if (!HREFLANG_LANGS.has(lang)) return true;
+  if (rest.length > 0 && /^[a-z]{4}$/.test(rest[0])) rest.shift(); // script subtag, e.g. zh-hans
+  if (rest.length > 1) return true;
+  if (rest.length === 0) return false;
+  const region = rest[0];
+  if (/^\d{3}$/.test(region)) return false; // UN M.49, e.g. es-419
+  return !HREFLANG_REGIONS.has(region.toUpperCase());
+}
+
+// Scores the correctness of the hreflang set, not its existence. Language and region codes must
+// be real, hrefs absolute, values unique, and the page must reference itself. Reciprocity across
+// the alternate URLs cannot be verified from one page without extra subrequests.
+function auditHreflang(html: string, pageUrl: string): HreflangAudit {
+  const entries: Array<{ code: string; href: string }> = [];
+  for (const tag of html.match(/<link\b[^>]*>/gi) ?? []) {
+    if (!/\srel\s*=\s*["']?alternate\b/i.test(tag)) continue;
+    const code = tag.match(/\shreflang\s*=\s*["']([^"']*)["']/i)?.[1]?.trim();
+    if (!code) continue;
+    const href = tag.match(/\shref\s*=\s*["']([^"']*)["']/i)?.[1]?.trim() ?? '';
+    entries.push({ code, href });
+  }
+  if (entries.length === 0) {
+    return { total: 0, problems: [], detail: 'No hreflang tags — optional for single-language sites' };
+  }
+
+  const problems: string[] = [];
+  const invalid = [...new Set(entries.filter((e) => isInvalidHreflangCode(e.code)).map((e) => e.code))];
+  if (invalid.length > 0) {
+    problems.push(`invalid hreflang value${invalid.length > 1 ? 's' : ''}: ${invalid.slice(0, 3).join(', ')}`);
+  }
+
+  const relative = entries.filter((e) => !/^https?:\/\//i.test(e.href)).length;
+  if (relative > 0) problems.push(`${relative} non-absolute href${relative > 1 ? 's' : ''} — Google ignores relative URLs`);
+
+  const seen = new Set<string>();
+  const duplicates = new Set<string>();
+  for (const entry of entries) {
+    const key = entry.code.toLowerCase();
+    if (seen.has(key)) duplicates.add(entry.code);
+    seen.add(key);
+  }
+  if (duplicates.size > 0) problems.push(`duplicate value${duplicates.size > 1 ? 's' : ''}: ${[...duplicates].join(', ')}`);
+
+  const selfKey = normalizePageUrl(pageUrl);
+  const hasSelf = !!selfKey && entries.some((e) => normalizePageUrl(e.href) === selfKey);
+  if (!hasSelf) problems.push('no self-referencing entry for the audited URL');
+
+  const hasXDefault = entries.some((e) => e.code.toLowerCase() === 'x-default');
+  const count = `${entries.length} tag${entries.length === 1 ? '' : 's'}`;
+  if (problems.length > 0) return { total: entries.length, problems, detail: `${count}: ${problems.join('; ')}` };
+  const xDefault = hasXDefault ? ', x-default set' : ', x-default not set (recommended for language selectors)';
+  return { total: entries.length, problems, detail: `${count}, self-referencing entry present${xDefault}` };
+}
 
 
 function parseRobotsSummary(content: string): RobotsSummary {
@@ -654,6 +752,9 @@ export async function runTechnicalSeo(
     canonicalOrigin = `https://${domain}`;
   }
   const baseUrl = canonicalOrigin;
+  // Page URL that hreflang entries must self-reference. The legacy index.ts call path omits
+  // sharedFinalUrl, so fall back to the canonical origin when it is missing or unparsable.
+  const pageUrl = sharedFinalUrl && normalizePageUrl(sharedFinalUrl) ? sharedFinalUrl : `${baseUrl}/`;
 
   const checks: Check[] = [];
   const issues: string[] = [];
@@ -881,9 +982,19 @@ export async function runTechnicalSeo(
     checks.push({ name: 'Single H1 tag', passed: h1count === 1, detail: `${h1count} H1 tags found` });
     if (h1count !== 1) issues.push(`${h1count} H1 tags (should be exactly 1)`);
 
-    const hasHreflang = /<link[^>]+rel=["']alternate["'][^>]+hreflang/i.test(html);
-    checks.push({ name: 'hreflang for multilingual', passed: hasHreflang });
-    if (!hasHreflang) issues.push('No hreflang tags — multilingual targeting not signalled');
+    // hreflang is optional: only sites serving multiple languages or regions need it, so a
+    // monolingual site is marked not applicable and stays out of the score. When tags exist the
+    // check scores their correctness, not their presence.
+    const hreflang = auditHreflang(htmlNoScriptStyle, pageUrl);
+    checks.push({
+      name: 'hreflang for multilingual',
+      passed: hreflang.total > 0 && hreflang.problems.length === 0,
+      applicable: hreflang.total > 0,
+      detail: hreflang.detail,
+    });
+    if (hreflang.total > 0 && hreflang.problems.length > 0) {
+      issues.push(`hreflang tags are invalid — ${hreflang.problems.join('; ')}`);
+    }
 
     // ── New enrichment fields ─────────────────────────────────────────────────
     h1_tags = extractTagText(htmlNoScriptStyle, 'h1');
@@ -982,8 +1093,10 @@ export async function runTechnicalSeo(
 
   const ads_txt = adsText.status === 'fulfilled' && adsText.value.trim().length > 0;
 
-  const passed = checks.filter((c) => c.passed).length;
-  const score = Math.round((passed / checks.length) * 100);
+  // Checks marked applicable: false are informational only and stay out of the denominator.
+  const applicableChecks = checks.filter((c) => c.applicable !== false);
+  const passed = applicableChecks.filter((c) => c.passed).length;
+  const score = applicableChecks.length ? Math.round((passed / applicableChecks.length) * 100) : 0;
 
   return {
     checks, score, issues,

@@ -706,6 +706,7 @@ export const ZH: Record<string, string> = {
   "Poor": "较差",
   "Potential gaps not covered by this header scan": "此响应头扫描未覆盖的潜在缺口",
   "Present": "存在",
+  "Present but invalid": "存在但无效",
   "Present — multilingual/regional targeting active": "存在 —— 多语言/多地区定位已启用",
   "Probe failed — try again.": "探测失败 —— 请重试。",
   "Published": "已发布",
