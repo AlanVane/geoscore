@@ -30,6 +30,9 @@ export interface TechnicalSeoResult {
   // false when the homepage HTML was empty (fetch failed or bot-challenge blanked).
   // Lets the UI distinguish "unavailable" from a genuinely missing tag.
   content_available: boolean;
+  // 'verified' earns the hreflang check, 'invalid' and 'missing_multilingual' lose it,
+  // 'unverified' and 'none' stay out of the score.
+  hreflang_status: HreflangStatus;
   ads_txt: boolean;
   unsafe_cross_origin_links: number;
   plaintext_emails: number;
@@ -156,10 +159,67 @@ const HREFLANG_REGIONS = new Set((
   'UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW'
 ).split(' '));
 
+export type HreflangStatus = 'verified' | 'invalid' | 'missing_multilingual' | 'unverified' | 'none';
+
+interface HreflangEntry {
+  code: string;
+  href: string;
+}
+
 interface HreflangAudit {
   total: number;
+  status: HreflangStatus;
   problems: string[];
+  notes: string[];
+  signals: string[];
   detail: string;
+  entries: HreflangEntry[];
+}
+
+// Two-letter codes come from ISO 639-1. Languages without a 639-1 code use ISO 639-3 (fil, yue),
+// so three-letter codes are checked against the runtime's table instead of being rejected.
+const LANGUAGE_NAMES = (() => {
+  try {
+    return new Intl.DisplayNames(['en'], { type: 'language' });
+  } catch {
+    return null;
+  }
+})();
+
+function isKnownLanguageTag(sub: string): boolean {
+  if (sub === 'und') return false;
+  if (HREFLANG_LANGS.has(sub)) return true;
+  if (sub.length !== 3 || !LANGUAGE_NAMES) return false;
+  try {
+    return LANGUAGE_NAMES.of(sub) !== sub;
+  } catch {
+    return false;
+  }
+}
+
+function getAttr(tag: string, name: string): string | null {
+  const match = tag.match(new RegExp(String.raw`(?:^|\s)${name}\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))`, 'i'));
+  return match ? (match[1] ?? match[2] ?? match[3]) : null;
+}
+
+function parseHreflangLinks(html: string): HreflangEntry[] {
+  const entries: HreflangEntry[] = [];
+  for (const tag of html.match(/<link\b[^>]*>/gi) ?? []) {
+    const rel = getAttr(tag, 'rel');
+    if (!rel || !/\balternate\b/i.test(rel)) continue;
+    const code = getAttr(tag, 'hreflang')?.trim();
+    if (!code) continue;
+    entries.push({ code, href: getAttr(tag, 'href')?.trim() ?? '' });
+  }
+  return entries;
+}
+
+function resolveHref(href: string, base: string): string | null {
+  try {
+    return new URL(href, base).toString();
+  } catch {
+    return null;
+  }
 }
 
 function normalizePageUrl(raw: string): string | null {
@@ -176,7 +236,7 @@ function isInvalidHreflangCode(raw: string): boolean {
   const value = raw.trim().toLowerCase();
   if (value === 'x-default') return false;
   const [lang, ...rest] = value.split('-');
-  if (!HREFLANG_LANGS.has(lang)) return true;
+  if (!isKnownLanguageTag(lang)) return true;
   if (rest.length > 0 && /^[a-z]{4}$/.test(rest[0])) rest.shift(); // script subtag, e.g. zh-hans
   if (rest.length > 1) return true;
   if (rest.length === 0) return false;
@@ -185,20 +245,20 @@ function isInvalidHreflangCode(raw: string): boolean {
   return !HREFLANG_REGIONS.has(region.toUpperCase());
 }
 
-// Scores the correctness of the hreflang set, not its existence. Language and region codes must
-// be real, hrefs absolute, values unique, and the page must reference itself. Reciprocity across
-// the alternate URLs cannot be verified from one page without extra subrequests.
-function auditHreflang(html: string, pageUrl: string): HreflangAudit {
-  const entries: Array<{ code: string; href: string }> = [];
-  for (const tag of html.match(/<link\b[^>]*>/gi) ?? []) {
-    if (!/\srel\s*=\s*["']?alternate\b/i.test(tag)) continue;
-    const code = tag.match(/\shreflang\s*=\s*["']([^"']*)["']/i)?.[1]?.trim();
-    if (!code) continue;
-    const href = tag.match(/\shref\s*=\s*["']([^"']*)["']/i)?.[1]?.trim() ?? '';
-    entries.push({ code, href });
-  }
+// Structural pass: codes, absolute hrefs, duplicates, self-reference. Network checks run only
+// when the set survives this pass, so a page without alternates never pays for a fetch.
+function auditHreflangStructure(html: string, pageUrl: string): HreflangAudit {
+  const entries = parseHreflangLinks(html);
   if (entries.length === 0) {
-    return { total: 0, problems: [], detail: 'No hreflang tags — optional for single-language sites' };
+    return {
+      total: 0,
+      status: 'none',
+      problems: [],
+      notes: [],
+      signals: [],
+      detail: 'No hreflang tags — optional for single-language sites',
+      entries,
+    };
   }
 
   const problems: string[] = [];
@@ -223,11 +283,151 @@ function auditHreflang(html: string, pageUrl: string): HreflangAudit {
   const hasSelf = !!selfKey && entries.some((e) => normalizePageUrl(e.href) === selfKey);
   if (!hasSelf) problems.push('no self-referencing entry for the audited URL');
 
-  const hasXDefault = entries.some((e) => e.code.toLowerCase() === 'x-default');
   const count = `${entries.length} tag${entries.length === 1 ? '' : 's'}`;
-  if (problems.length > 0) return { total: entries.length, problems, detail: `${count}: ${problems.join('; ')}` };
-  const xDefault = hasXDefault ? ', x-default set' : ', x-default not set (recommended for language selectors)';
-  return { total: entries.length, problems, detail: `${count}, self-referencing entry present${xDefault}` };
+  return {
+    total: entries.length,
+    status: problems.length > 0 ? 'invalid' : 'unverified',
+    problems,
+    notes: [],
+    signals: [],
+    detail: problems.length > 0 ? `${count}: ${problems.join('; ')}` : count,
+    entries,
+  };
+}
+
+// Reciprocity lives on the alternate pages, so verifying it costs one subrequest per alternate.
+// A 404 is a defect in the set; a WAF challenge, timeout or 5xx is not something the tag set can
+// fix, so those stay neutral instead of costing a point.
+const MAX_HREFLANG_VERIFY = 6;
+
+async function verifyHreflangTargets(audit: HreflangAudit, pageUrl: string): Promise<void> {
+  const selfKey = normalizePageUrl(pageUrl);
+  const selfCode = audit.entries.find((e) => normalizePageUrl(e.href) === selfKey)?.code.toLowerCase() ?? null;
+
+  const targets = new Set<string>();
+  for (const entry of audit.entries) {
+    const key = normalizePageUrl(entry.href);
+    if (!key || key === selfKey) continue;
+    targets.add(key);
+  }
+  if (targets.size === 0) {
+    // A self-referential tag on its own declares no other version. That is not a defect to score
+    // against a site without multilingual signals, so it stays neutral.
+    audit.notes.push('self-reference only — no alternate URLs to verify');
+    return;
+  }
+  if (targets.size > MAX_HREFLANG_VERIFY) {
+    audit.notes.push(`${targets.size} alternate URLs — reciprocity not verified (limit ${MAX_HREFLANG_VERIFY} per audit)`);
+    return;
+  }
+
+  const results = await Promise.all(
+    [...targets].map(async (url): Promise<{ problems: string[]; notes: string[] }> => {
+      try {
+        const res = await fetchWithTimeout(url, { timeoutMs: 6000, redirect: 'follow' });
+        if (res.status === 404 || res.status === 410) return { problems: [`${url} returns ${res.status}`], notes: [] };
+        if (!res.ok) return { problems: [], notes: [`${url} returned ${res.status}`] };
+        const back = parseHreflangLinks(await res.text()).some((link) => {
+          // Back-links may be relative; resolve them against the page they were found on.
+          if (normalizePageUrl(resolveHref(link.href, url) ?? '') !== selfKey) return false;
+          const code = link.code.toLowerCase();
+          return !selfCode || selfCode === 'x-default' || code === selfCode || code === 'x-default';
+        });
+        return back
+          ? { problems: [], notes: [] }
+          : { problems: [`${url} does not link back to the audited page`], notes: [] };
+      } catch {
+        return { problems: [], notes: [`${url} could not be fetched`] };
+      }
+    }),
+  );
+  for (const result of results) {
+    audit.problems.push(...result.problems);
+    audit.notes.push(...result.notes);
+  }
+}
+
+// Without tags the only evidence of a multilingual site is indirect: alternate locales, a
+// multi-valued Content-Language, language paths in the sitemap, or a language switcher. Two or
+// more switchers are required so one stray path segment is not read as a language section.
+function detectMultilingualSignals(html: string, sitemap: string, headers: Headers): string[] {
+  const signals: string[] = [];
+
+  const ogAlternates = (html.match(/<meta[^>]+property=["']og:locale:alternate["']/gi) ?? []).length;
+  if (ogAlternates > 0) signals.push(`${ogAlternates} og:locale:alternate tag${ogAlternates > 1 ? 's' : ''}`);
+
+  const contentLanguage = (headers.get('content-language') ?? '')
+    .split(',')
+    .map((value) => value.trim())
+    .filter(Boolean);
+  if (contentLanguage.length > 1) signals.push(`Content-Language: ${contentLanguage.slice(0, 4).join(', ')}`);
+
+  const sitemapLangs = new Set<string>();
+  for (const tag of sitemap.match(/<loc>\s*[^<]+?\s*<\/loc>/gi) ?? []) {
+    const path = tag.replace(/^<loc>\s*|\s*<\/loc>$/gi, '').replace(/^https?:\/\/[^/]+/i, '');
+    const segment = path.split('/')[1]?.toLowerCase() ?? '';
+    if (/^[a-z]{2}(?:-[a-z]{2})?$/.test(segment) && isKnownLanguageTag(segment.split('-')[0])) {
+      sitemapLangs.add(segment);
+    }
+  }
+  if (sitemapLangs.size > 1) {
+    signals.push(`sitemap lists ${sitemapLangs.size} language paths (${[...sitemapLangs].slice(0, 4).join(', ')})`);
+  }
+
+  const switchers = new Set<string>();
+  for (const anchor of html.match(/<a\b[^>]*>/gi) ?? []) {
+    const declared = getAttr(anchor, 'hreflang')?.trim().toLowerCase();
+    if (declared) {
+      if (declared !== 'x-default') switchers.add(declared);
+      continue;
+    }
+    const segment = (getAttr(anchor, 'href') ?? '').replace(/^https?:\/\/[^/]+/i, '').split('/')[1]?.toLowerCase() ?? '';
+    if (/^[a-z]{2}(?:-[a-z]{2})?$/.test(segment) && isKnownLanguageTag(segment.split('-')[0])) {
+      switchers.add(segment);
+    }
+  }
+  if (switchers.size > 1) signals.push(`${switchers.size} language-switcher links`);
+
+  return signals;
+}
+
+// Final state of the audit: structure, then reciprocity, then the missing-tag signals.
+async function resolveHreflang(html: string, pageUrl: string, sitemap: string, headers: Headers): Promise<HreflangAudit> {
+  const audit = auditHreflangStructure(html, pageUrl);
+  if (audit.status === 'unverified') {
+    await verifyHreflangTargets(audit, pageUrl);
+    if (audit.problems.length > 0) audit.status = 'invalid';
+    else if (audit.notes.length > 0) audit.status = 'unverified';
+    else audit.status = 'verified';
+  }
+  if (audit.status === 'none') {
+    if (/<xhtml:link[^>]+\shreflang\s*=/i.test(sitemap)) {
+      audit.status = 'unverified';
+      audit.notes.push('hreflang declared in the sitemap only — not in the page HTML');
+    } else {
+      audit.signals = detectMultilingualSignals(html, sitemap, headers);
+      if (audit.signals.length > 0) audit.status = 'missing_multilingual';
+    }
+  }
+  return audit;
+}
+
+function describeHreflang(audit: HreflangAudit): string {
+  const count = `${audit.total} tag${audit.total === 1 ? '' : 's'}`;
+  switch (audit.status) {
+    case 'verified': {
+      const xDefault = audit.entries.some((e) => e.code.toLowerCase() === 'x-default') ? 'x-default set' : 'x-default not set';
+      return `${count}, ${xDefault}`;
+    }
+    case 'invalid':
+      return `${count}: ${audit.problems.join('; ')}`;
+    case 'missing_multilingual':
+      return audit.signals.join('; ');
+    case 'unverified':
+      return (audit.total > 0 ? `${count}: ` : '') + (audit.notes.join('; ') || audit.detail);
+    default:
+      return audit.detail;
+  }
 }
 
 
@@ -884,6 +1084,7 @@ export async function runTechnicalSeo(
   let rss_feed_url: string | null = null;
   let pwa: TechnicalSeoResult['pwa'] = null;
   let ai_training_optout = false;
+  let hreflang_status: HreflangStatus = 'none';
 
   if (sharedHtml) {
     const html = sharedHtml;
@@ -982,18 +1183,24 @@ export async function runTechnicalSeo(
     checks.push({ name: 'Single H1 tag', passed: h1count === 1, detail: `${h1count} H1 tags found` });
     if (h1count !== 1) issues.push(`${h1count} H1 tags (should be exactly 1)`);
 
-    // hreflang is optional: only sites serving multiple languages or regions need it, so a
-    // monolingual site is marked not applicable and stays out of the score. When tags exist the
-    // check scores their correctness, not their presence.
-    const hreflang = auditHreflang(htmlNoScriptStyle, pageUrl);
+    // hreflang scores correctness, not existence. A verified set earns the point, a broken set and
+    // a multilingual site without tags lose it, and everything else (single-language sites, tags
+    // that could not be verified) stays out of the denominator.
+    const hreflang = await resolveHreflang(htmlNoScriptStyle, pageUrl, sitemapContent, sharedHeaders);
+    hreflang_status = hreflang.status;
     checks.push({
       name: 'hreflang for multilingual',
-      passed: hreflang.total > 0 && hreflang.problems.length === 0,
-      applicable: hreflang.total > 0,
-      detail: hreflang.detail,
+      passed: hreflang.status === 'verified',
+      applicable:
+        hreflang.status === 'verified' ||
+        hreflang.status === 'invalid' ||
+        hreflang.status === 'missing_multilingual',
+      detail: describeHreflang(hreflang),
     });
-    if (hreflang.total > 0 && hreflang.problems.length > 0) {
+    if (hreflang.status === 'invalid') {
       issues.push(`hreflang tags are invalid — ${hreflang.problems.join('; ')}`);
+    } else if (hreflang.status === 'missing_multilingual') {
+      issues.push(`No hreflang tags but the site appears multilingual (${hreflang.signals.join('; ')}) — add alternate language versions`);
     }
 
     // ── New enrichment fields ─────────────────────────────────────────────────
@@ -1106,6 +1313,7 @@ export async function runTechnicalSeo(
     h1_tags, h2_tags, dom_element_count, compression,
     image_audit, has_media_queries,
     content_available: sharedHtml.length > 0,
+    hreflang_status,
     ads_txt,
     unsafe_cross_origin_links, plaintext_emails, deprecated_tags, top_keywords,
     http3_supported: http3Supported,

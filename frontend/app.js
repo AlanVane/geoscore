@@ -5332,8 +5332,13 @@ function renderComputedSections(data) {
   if (techData) {
     const langVal = techData.page_meta?.lang ?? null;
     const hreflangCheck = techData.checks?.find(c => c.name === 'hreflang for multilingual');
-    const hreflangPassed = !!hreflangCheck?.passed;
-    const hreflangApplicable = hreflangCheck?.applicable !== false;
+    // Cached audits predate hreflang_status; map their pass/applicable pair onto the same states.
+    // An empty homepage carries no evidence either way, so it must not read as "not detected".
+    const hreflangStatus = !contentAvailable
+      ? 'unavailable'
+      : techData.hreflang_status
+        ?? (hreflangCheck ? (hreflangCheck.passed ? 'verified' : hreflangCheck.applicable !== false ? 'invalid' : 'none') : 'none');
+    const hreflangDetail = hreflangCheck?.detail ?? '';
     const siHosting = mods.site_intel?.data?.hosting;
 
     // ccTLD → country map (most common ones globally)
@@ -5386,26 +5391,32 @@ function renderComputedSections(data) {
       <div class="divide-y divide-slate-50">
         ${row(langName ? '✓' : '⚠', 'HTML lang attribute',
           langVal ? `<code class="bg-slate-100 px-1.5 py-0.5 rounded font-mono text-[11px]">${esc(langVal)}</code> — ${esc(langName ?? langVal)}` : '<span class="text-amber-600">Not set — add lang to &lt;html&gt;</span>')}
-        ${row(hreflangPassed ? '✓' : hreflangApplicable ? '⚠' : '—', 'hreflang tags',
-          hreflangPassed
-            ? `<span class="text-green-700">Present — multilingual/regional targeting active</span> <span class="text-slate-400">(${esc(hreflangCheck.detail ?? '')})</span>`
-            : hreflangApplicable
-              ? `<span class="text-amber-700"><span>Present but invalid</span> — ${esc(hreflangCheck.detail ?? '')}</span>`
-              : '<span class="text-slate-400">Not detected — add only if serving multiple languages/regions</span>')}
+        ${row(hreflangStatus === 'verified' ? '✓' : hreflangStatus === 'invalid' || hreflangStatus === 'missing_multilingual' ? '⚠' : '—', 'hreflang tags',
+          hreflangStatus === 'verified'
+            ? `<span class="text-green-700">Verified — reciprocal and reachable</span> <span class="text-slate-400">(${esc(hreflangDetail)})</span>`
+            : hreflangStatus === 'invalid'
+              ? `<span class="text-amber-700">Present but invalid — ${esc(hreflangDetail)}</span>`
+              : hreflangStatus === 'missing_multilingual'
+                ? `<span class="text-amber-700">No hreflang — site appears multilingual</span> <span class="text-slate-500">(${esc(hreflangDetail)})</span>`
+                : hreflangStatus === 'unverified'
+                  ? `<span class="text-slate-500">Present, not verified — ${esc(hreflangDetail)}</span>`
+                  : hreflangStatus === 'unavailable'
+                    ? '<span class="text-slate-400">Not analyzed — page content unavailable</span>'
+                    : '<span class="text-slate-400">Not detected — add only if serving multiple languages/regions</span>')}
         ${ccCountry ? row('🏳', 'Country-code TLD', `<span class="text-blue-700">.${esc(tld)} → ${esc(ccCountry)}</span>`) : ''}
         ${siHosting?.country ? row('🖥', 'Server location',
           `${esc([siHosting.city, siHosting.country].filter(Boolean).join(', '))}`) : ''}
         ${geoLoc && geoLoc !== 'your area' ? row('📍', 'Detected audience',
           `<span class="text-purple-700">${esc(geoLoc)}</span>`) : ''}
       </div>
-      ${!hreflangApplicable && (isCcTld || isPseudoCcTld) ? `
+      ${(hreflangStatus === 'none' || hreflangStatus === 'missing_multilingual') && (isCcTld || isPseudoCcTld) ? `
         <div class="mt-3 p-2.5 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-800">
           ⚠ Country-code TLD detected but no hreflang found. If you serve multiple regions or languages,
           add <code class="bg-amber-100 px-1 rounded font-mono">rel="alternate" hreflang="..."</code> tags to signal each region to Google.
         </div>` : ''}
-      ${hreflangPassed ? `
+      ${hreflangStatus === 'verified' ? `
         <div class="mt-3 p-2.5 bg-green-50 border border-green-200 rounded-lg text-xs text-green-800">
-          ✓ hreflang detected — ensure each page has a reciprocal tag and includes <code class="bg-green-100 px-1 rounded font-mono">x-default</code> for language-neutral URLs.
+          ✓ hreflang verified for this page — alternates link back. Internal pages were not verified; keep the set reciprocal and include <code class="bg-green-100 px-1 rounded font-mono">x-default</code> for language-neutral URLs.
         </div>` : ''}
     `);
   }

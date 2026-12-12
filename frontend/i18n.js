@@ -923,6 +923,9 @@
     "Potential gaps not covered by this header scan":
       "此响应头扫描未覆盖的潜在缺口",
     Present: "存在",
+    "No hreflang — site appears multilingual": "无 hreflang —— 站点似乎为多语言",
+    "Present, not verified": "存在，尚未验证",
+    "Verified — reciprocal and reachable": "已验证 —— 互惠且可达",
     "Present but invalid": "存在但无效",
     "Present — multilingual/regional targeting active":
       "存在 —— 多语言/多地区定位已启用",
@@ -1085,8 +1088,8 @@
     "Title too long — Google will truncate it at ~60 chars":
       "标题过长 —— Google 会在约 60 个字符处截断",
     "security.txt expired": "security.txt 已过期",
-    "hreflang detected — ensure each page has a reciprocal tag and includes":
-      "检测到 hreflang —— 确保每个页面都有互惠标签并包含",
+    "hreflang verified for this page — alternates link back. Internal pages were not verified; keep the set reciprocal and include":
+      "本页 hreflang 已验证 —— 各语言版本互相回链。内页未验证；请保持互惠，并包含",
     "A short description of this page.": "此页面的简短描述。",
     "Email address for weekly audit alerts": "用于每周审计提醒的邮箱地址",
     "Impact score": "影响分数",
