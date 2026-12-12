@@ -1,12 +1,12 @@
 import type { Env } from './types';
 
 /**
- * Increment CACHE_VERSION whenever vertical-detection logic changes.
+ * Increment CACHE_VERSION whenever vertical-detection or audit scoring logic changes.
  * This automatically invalidates all cached audits on the next deploy —
  * every cached key becomes a different string so old entries are ignored
  * and expire naturally (KV TTL) without needing a manual flush.
  */
-const CACHE_VERSION = 'v10';
+const CACHE_VERSION = 'v11';
 
 export function cacheKey(domain: string, lang = 'en'): string {
   return `recent:${CACHE_VERSION}:${lang}:${domain}`;
