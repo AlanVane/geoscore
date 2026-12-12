@@ -1,7 +1,7 @@
 import type { Env, ModuleResult } from '../lib/types';
 import { createSseStream } from '../lib/sse';
 import { getCachedAudit, setCachedAudit } from '../lib/cache';
-import { fetchWithTimeout } from '../lib/http';
+import { AUDIT_FETCH_HEADERS, fetchWithTimeout } from '../lib/http';
 import { detectBotChallenge } from '../lib/bot-detection';
 import { localizeAudit, localizeSseEvent, type Lang } from '../lib/i18n';
 import { upsertBusiness } from '../modules/resolver';
@@ -169,6 +169,23 @@ export function handleAudit(domain: string, env: Env, lang: Lang = 'en'): Respon
           sharedHtml = await httpRes.text();
         }
       } catch { /* both protocols failed — modules degrade gracefully with empty strings */ }
+    }
+
+    // Retry once with the audit UA when the default fetch yielded nothing usable
+    // (network failure, empty body, or a WAF/bot-challenge page). Sites can
+    // whitelist this UA in their WAF without loosening global security settings.
+    if (!sharedHtml || detectBotChallenge(sharedHtml, sharedFinalUrl, sharedStatusCode).isChallenge) {
+      try {
+        const retryRes = await fetchWithTimeout(sharedFinalUrl, { timeoutMs: 12000, headers: AUDIT_FETCH_HEADERS });
+        const retryFinalUrl = retryRes.url || sharedFinalUrl;
+        const retryHtml = isForeignRedirect(retryFinalUrl) ? '' : await retryRes.text();
+        if (retryHtml && !detectBotChallenge(retryHtml, retryFinalUrl, retryRes.status).isChallenge) {
+          sharedHtml = retryHtml;
+          sharedHeaders = retryRes.headers;
+          sharedStatusCode = retryRes.status;
+          sharedFinalUrl = retryFinalUrl;
+        }
+      } catch { /* keep the first result */ }
     }
     const sharedResponseMs = Date.now() - pageStart;
 

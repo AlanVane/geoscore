@@ -27,6 +27,9 @@ export interface TechnicalSeoResult {
   compression: CompressionInfo;
   image_audit: ImageAudit;
   has_media_queries: boolean;
+  // false when the homepage HTML was empty (fetch failed or bot-challenge blanked).
+  // Lets the UI distinguish "unavailable" from a genuinely missing tag.
+  content_available: boolean;
   ads_txt: boolean;
   unsafe_cross_origin_links: number;
   plaintext_emails: number;
@@ -988,7 +991,9 @@ export async function runTechnicalSeo(
     response_time_ms, tech_stack, security_headers, page_meta,
     robots_summary, page_weight_kb, render_blocking_scripts,
     h1_tags, h2_tags, dom_element_count, compression,
-    image_audit, has_media_queries, ads_txt,
+    image_audit, has_media_queries,
+    content_available: sharedHtml.length > 0,
+    ads_txt,
     unsafe_cross_origin_links, plaintext_emails, deprecated_tags, top_keywords,
     http3_supported: http3Supported,
     rss_feed_url,
