@@ -123,7 +123,6 @@ export const ZH_BACKEND: Record<string, string> = {
   "No canonical URL — duplicate content risk": "无 canonical URL —— 存在重复内容风险",
   "No contact information found on homepage — weakens trust signals": "首页未找到联系信息 —— 削弱信任信号",
   "No deprecated HTML tags": "无已弃用的 HTML 标签",
-  "No hreflang tags — multilingual targeting not signalled": "无 hreflang 标签 —— 未发出多语言定位信号",
   "No llms.txt found — AI engines like Perplexity and ChatGPT cannot discover a structured content index for this site.": "未找到 llms.txt —— Perplexity 和 ChatGPT 等 AI 引擎无法发现此网站的结构化内容索引。",
   "No llms.txt — AI engines cannot discover content index": "无 llms.txt —— AI 引擎无法发现内容索引",
   "No location/address text — weakens local SEO signals": "无位置/地址文本 —— 削弱本地 SEO 信号",
