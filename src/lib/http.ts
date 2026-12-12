@@ -5,6 +5,15 @@ const DEFAULT_UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
 const DEFAULT_TIMEOUT_MS = 12000;
 
+// Identity used for the retry when a site's WAF challenges the browser UA.
+// Site owners can whitelist this exact UA in a WAF skip rule (BIC / managed
+// challenge) without loosening global security settings.
+export const AUDIT_UA = 'AlanVaneAudit/1.0 (+https://geoscore.alanpally.com)';
+export const AUDIT_FETCH_HEADERS: Record<string, string> = {
+  'User-Agent': AUDIT_UA,
+  Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+};
+
 export async function fetchWithTimeout(
   url: string,
   options: RequestInit & { timeoutMs?: number } = {}

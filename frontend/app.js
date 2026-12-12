@@ -5243,17 +5243,33 @@ function renderComputedSections(data) {
   }
 
   // ── Mobile Usability ──────────────────────────────────────────────────────
-  const hasViewport = techData?.checks?.find(c => c.name === 'Mobile viewport meta')?.passed;
+  const mobile = mods.mobile_audit?.data;
+  const contentAvailable = techData?.content_available !== false;
+  // Prefer mobile_audit: it parses the actual content attribute; technical_seo only
+  // checks tag presence. Fall back to the presence check if mobile_audit is absent.
+  const hasViewport = mobile?.has_viewport_meta ?? techData?.checks?.find(c => c.name === 'Mobile viewport meta')?.passed;
+  const viewportContent = mobile?.viewport_content ?? null;
   const hasMQ = techData?.has_media_queries;
-  if (hasViewport !== undefined || hasMQ !== undefined) {
-    const viewportContent = mods.mobile_audit?.data?.viewport_content ?? (hasViewport ? 'width=device-width, initial-scale=1' : null);
+  if (!contentAvailable) {
+    // Homepage HTML was empty (fetch failed, or a bot-challenge page was blanked
+    // before analysis). The tag is unknown here, not missing — report it as skipped
+    // instead of a false negative.
+    addCard('card-mobile', 'seo', `
+      <div class="font-semibold text-sm mb-3">📱 Mobile Usability</div>
+      <div class="p-2.5 rounded-lg bg-slate-50">
+        <div class="text-xs font-medium text-slate-700">Page content unavailable</div>
+        <div class="text-[10px] text-slate-500 mt-0.5">The homepage could not be fetched (blocked, unreachable, or bot-challenged), so viewport and responsive checks were skipped — these are not reported as missing.</div>
+      </div>
+    `);
+  } else if (hasViewport !== undefined || hasMQ !== undefined) {
+    const viewportDetail = hasViewport ? (viewportContent ? esc(viewportContent) : 'Present') : 'Not set — mobile browsers will zoom out';
     addCard('card-mobile', 'seo', `
       <div class="font-semibold text-sm mb-3">📱 Mobile Usability</div>
       <div class="space-y-2">
         <div class="flex items-center justify-between p-2.5 rounded-lg ${hasViewport ? 'bg-green-50' : 'bg-orange-50'}">
           <div>
             <div class="text-xs font-medium ${hasViewport ? 'text-green-800' : 'text-orange-800'}">Viewport Meta Tag</div>
-            <div class="text-[10px] ${hasViewport ? 'text-green-600' : 'text-orange-500'} mt-0.5 font-mono">${hasViewport ? 'width=device-width, initial-scale=1' : 'Not set — mobile browsers will zoom out'}</div>
+            <div class="text-[10px] ${hasViewport ? 'text-green-600' : 'text-orange-500'} mt-0.5 font-mono break-all">${viewportDetail}</div>
           </div>
           <span class="text-base">${hasViewport ? '✓' : '✗'}</span>
         </div>
