@@ -28,6 +28,12 @@ GeoScore is a Cloudflare Workers SEO and AI-visibility audit tool. This repo is 
 - CI uses `CLOUDFLARE_API_TOKEN` (GitHub secret) and `CLOUDFLARE_ACCOUNT_ID` (GitHub variable).
 - `DEPLOYMENT.md` holds the deployment record and verification results. Query Worker versions with `wrangler deployments list`.
 
+## Access
+
+- `geoscore.alanpally.com` is protected by the Cloudflare Access app `GeoScore` (`c0b63b30-407e-47e1-90b5-6a25cf25ecc1`) with the reusable policy `GeoScore users`: allow `apple.shan@gmail.com`, One-time PIN, 24h session.
+- `geo-audit-api.alanpally.com` is intentionally public; the frontend calls it cross-origin and the Worker keeps `Access-Control-Allow-Origin: *`.
+- Unauthenticated requests to the frontend return 302 to `alanpally.cloudflareaccess.com`. Do not treat that as a failed smoke test.
+
 ## Commands
 
 ```bash
