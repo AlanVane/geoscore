@@ -49,6 +49,7 @@ Cron triggers：
 
 - 前端自定义域名：`geoscore.alanpally.com`
 - 后端自定义域名：`geo-audit-api.alanpally.com`
+- 前端由 Cloudflare Access 应用 `GeoScore` 保护，允许 `apple.shan@gmail.com` 通过 One-time PIN 登录，session 24h；API 保持公开
 - `workers_dev = false`
 - `preview_urls = false`
 - `NOMINATIM_USER_AGENT = "GeoAuditTool/1.0 (tech@alanpally.com)"`
@@ -192,3 +193,10 @@ curl -N https://geo-audit-api.alanpally.com/api/audit/example.com
 - `gh workflow run CI --ref main` 触发 run `48271256641`
 - `checks`、`deploy`、`smoke test` 全部通过
 - 本次后端版本 `b9da9a46-2764-45d8-a2de-8ee7ad6cbe4f`，前端版本 `ced188dd-9fc4-4b12-b78a-ee3a419f933f`
+
+2026-12-13 Cloudflare Access 验证：
+
+- 创建 Access 应用 `GeoScore`（`c0b63b30-407e-47e1-90b5-6a25cf25ecc1`），保护 `geoscore.alanpally.com`
+- 策略 `GeoScore users`（`4053d9ce-1eea-4107-a8bd-ddd873ee5054`）：允许 `apple.shan@gmail.com`，One-time PIN，24h session
+- 未登录访问前端和 `/app.js` 均返回 302 到 `alanpally.cloudflareaccess.com`
+- API `/api/health` 仍返回 200，`/api/monitor` 仍为 `{"mode":"public","enabled":true}`
